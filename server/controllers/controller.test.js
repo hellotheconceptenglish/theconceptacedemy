@@ -8,6 +8,7 @@ import {
 } from '../utils/util.pdf.js';
 import {
   evictStoredPdfCache,
+  getCleanPdfBytes,
   getStoredPdfPageCount,
   renderProtectedPageWebp,
 } from '../utils/util.pdfRenderer.js';
@@ -144,11 +145,58 @@ export async function getTestViewMeta(req, res) {
       allowedPages: totalPages,
       isPreview: false,
       downloadsDisabled: true,
-      watermarkLabel: req.user?.email || 'THE CONCEPT',
+      documentUrl: `/api/tests/${test._id}/document/${kind}`,
     });
   } catch (err) {
     console.error('[TESTS meta]', err);
     return res.status(500).json({ error: 'Failed to open test document.' });
+  }
+}
+
+export async function streamTestDocument(req, res) {
+  try {
+    if (req.get('X-Concept-Viewer') !== '1') {
+      return res.status(403).json({
+        error: 'Direct downloads are disabled. Open this document inside the official viewer.',
+      });
+    }
+    const { id, kind } = req.params;
+    if (!mongoose.isValidObjectId(id) || (kind !== 'question' && kind !== 'answer')) {
+      return res.status(400).json({ error: 'Invalid test document request.' });
+    }
+
+    const test = await Test.findById(id)
+      .select('+questionPdfFilename +answerPdfFilename')
+      .lean();
+    if (!test) return res.status(404).json({ error: 'Test not found.' });
+
+    const filename = kind === 'question' ? test.questionPdfFilename : test.answerPdfFilename;
+    if (!filename) {
+      return res.status(404).json({ error: 'PDF document not uploaded for this test.' });
+    }
+
+    if (!storedPdfExistsLocallyOrOnDrive({ bucket: 'tests', ref: filename })) {
+      return res.status(404).json({ error: 'Document not found in storage.' });
+    }
+
+    const { buffer } = await getCleanPdfBytes({
+      bucket: 'tests',
+      ref: filename,
+      maxPages: null,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Content-Length', String(buffer.length));
+    res.setHeader('Cache-Control', 'private, max-age=120');
+    res.setHeader('Vary', 'Cookie');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.status(200).send(buffer);
+  } catch (err) {
+    console.error('[TESTS document]', err);
+    return res
+      .status(err.status || 500)
+      .json({ error: err.status ? err.message : 'Failed to load test document.' });
   }
 }
 
@@ -182,7 +230,6 @@ export async function renderTestProtectedPage(req, res) {
       bucket: 'tests',
       ref: filename,
       pageNumber: Number(pageNum),
-      watermarkLabel: req.user?.email || 'THE CONCEPT',
       scale: req.body?.scale || 1.65,
     });
 

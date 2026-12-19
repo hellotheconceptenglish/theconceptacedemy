@@ -12,6 +12,7 @@ import {
   getCourseViewMeta,
   listPublishedCourses,
   renderCourseProtectedPage,
+  streamCourseDocument,
 } from '../controllers/controller.course.js';
 import {
   optionalAuth,
@@ -36,9 +37,10 @@ router.get('/admin/enrollments', requireAuth, requireAdmin, adminListEnrollments
 router.post('/admin/enrollments', requireAuth, requireAdmin, adminGrantAccess);
 router.delete('/admin/enrollments/:enrollmentId', requireAuth, requireAdmin, adminRevokeAccess);
 
-// Public / optional-auth course catalogue & protected watermarked page streaming
+// Public / optional-auth course catalogue & clean PDF viewer streaming
 router.get('/', optionalAuth, listPublishedCourses);
 router.get('/:id/view-meta', optionalAuth, getCourseViewMeta);
+router.get('/:id/document', optionalAuth, streamCourseDocument);
 router.post(
   '/:id/page/:pageNum',
   pageRenderLimiter,

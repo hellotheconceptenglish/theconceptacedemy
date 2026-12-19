@@ -413,16 +413,25 @@ export default function HomePage() {
               <p className="mt-2 text-sm text-slate-600">
                 Read opening sample pages instantly in your browser. Click{' '}
                 <strong>Buy Now on WhatsApp</strong> to request manual access activation in your
-                student portal — watermarked &amp; protected against unauthorized downloads.
+                student portal for the complete book.
               </p>
             </div>
-            <Link
-              to="/resources"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-gold transition-colors"
-            >
-              <span>Browse Full Library &amp; MCQs</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link
+                to="/courses"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-navy-soft transition-colors"
+              >
+                <span>View All Courses</span>
+                <ArrowRight className="h-4 w-4 text-gold-light" />
+              </Link>
+              <Link
+                to="/resources"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-gold transition-colors"
+              >
+                <span>Practice MCQs</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
 
           {coursesLoading ? (

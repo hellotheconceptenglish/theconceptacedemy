@@ -1,4 +1,5 @@
 import { createCanvas, DOMMatrix, ImageData, Path2D } from '@napi-rs/canvas';
+import { PDFDocument } from 'pdf-lib';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getCacheKeyForPdf, readStoredPdfBytes } from './util.storage.js';
@@ -39,10 +40,15 @@ const canvasFactory = {
   },
 };
 
-// Small LRU RAM cache (max 5 PDFs, 10-min TTL) so flipping pages fetched from Google Drive is instant
+// LRU RAM cache for source PDFs (max 10 files, 15-min TTL) + de-duplicated in-flight Drive downloads
 const pdfByteCache = new Map();
-const MAX_CACHED_FILES = 5;
-const CACHE_TTL_MS = 10 * 60 * 1000;
+const inFlightDownloads = new Map();
+const MAX_CACHED_FILES = 10;
+const CACHE_TTL_MS = 15 * 60 * 1000;
+
+// LRU RAM cache for trimmed clean preview PDFs (no watermarks, strictly allowed pages)
+const previewPdfCache = new Map();
+const MAX_CACHED_PREVIEWS = 20;
 
 async function getStoredPdfBytesCached({ bucket, ref }) {
   const key = getCacheKeyForPdf({ bucket, ref });
@@ -54,79 +60,108 @@ async function getStoredPdfBytesCached({ bucket, ref }) {
     return cached.bytes;
   }
 
-  const bytes = await readStoredPdfBytes({ bucket, ref });
-  if (pdfByteCache.size >= MAX_CACHED_FILES) {
-    const oldestKey = pdfByteCache.keys().next().value;
-    pdfByteCache.delete(oldestKey);
+  if (inFlightDownloads.has(key)) {
+    return inFlightDownloads.get(key);
   }
-  pdfByteCache.set(key, { bytes, cachedAt: now });
-  return bytes;
+
+  const promise = readStoredPdfBytes({ bucket, ref })
+    .then((bytes) => {
+      if (pdfByteCache.size >= MAX_CACHED_FILES) {
+        const oldestKey = pdfByteCache.keys().next().value;
+        pdfByteCache.delete(oldestKey);
+      }
+      pdfByteCache.set(key, { bytes, cachedAt: Date.now() });
+      return bytes;
+    })
+    .finally(() => {
+      inFlightDownloads.delete(key);
+    });
+
+  inFlightDownloads.set(key, promise);
+  return promise;
 }
 
 export function evictStoredPdfCache({ bucket, ref }) {
   if (!ref) return;
-  pdfByteCache.delete(getCacheKeyForPdf({ bucket, ref }));
-}
-
-function stampForensicWatermark(ctx, width, height, watermarkLabel) {
-  const safeLabel = String(watermarkLabel || 'THE CONCEPT • VIEW ONLY').slice(0, 72);
-  const nowStamp = new Date().toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-
-  ctx.save();
-  ctx.translate(width / 2, height / 2);
-  ctx.rotate((-28 * Math.PI) / 180);
-
-  const fontSize = Math.max(18, Math.round(width / 34));
-  ctx.font = `600 ${fontSize}px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  const stepX = Math.max(320, Math.round(width * 0.62));
-  const stepY = Math.max(190, Math.round(height * 0.22));
-  const maxSpan = Math.max(width, height) * 1.4;
-
-  let rowIdx = 0;
-  for (let y = -maxSpan; y <= maxSpan; y += stepY) {
-    const offsetX = rowIdx % 2 === 0 ? 0 : stepX / 2;
-    for (let x = -maxSpan; x <= maxSpan; x += stepX) {
-      ctx.fillStyle = 'rgba(22, 36, 62, 0.11)';
-      ctx.fillText(safeLabel, x + offsetX, y);
-      ctx.font = `500 ${Math.max(12, Math.round(fontSize * 0.68))}px sans-serif`;
-      ctx.fillStyle = 'rgba(166, 124, 46, 0.14)';
-      ctx.fillText(`DO NOT DOWNLOAD OR SHARE  •  ${nowStamp}`, x + offsetX, y + fontSize * 1.1);
-      ctx.font = `600 ${fontSize}px sans-serif`;
+  const key = getCacheKeyForPdf({ bucket, ref });
+  pdfByteCache.delete(key);
+  const previewPrefix = `${key}:preview:`;
+  for (const cacheKey of previewPdfCache.keys()) {
+    if (cacheKey.startsWith(previewPrefix)) {
+      previewPdfCache.delete(cacheKey);
     }
-    rowIdx += 1;
   }
-  ctx.restore();
-
-  const stripH = 26;
-  ctx.fillStyle = 'rgba(22, 36, 62, 0.9)';
-  ctx.fillRect(0, height - stripH, width, stripH);
-  ctx.fillStyle = '#E4C98A';
-  ctx.font = '600 11px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(
-    `PROTECTED VIEW-ONLY EDITION  •  ${safeLabel}  •  ${nowStamp}`,
-    width / 2,
-    height - stripH / 2
-  );
 }
 
 /**
- * Renders strictly one requested page from either Google Drive (`gdrive:<id>`)
- * or private local storage into a watermarked WebP image buffer.
+ * Returns clean, un-watermarked PDF bytes:
+ * - When maxPages is null/omitted or >= totalPages: returns the original PDF directly.
+ * - Otherwise uses pdf-lib to physically copy strictly pages 1..maxPages so locked pages never leave the server.
+ */
+export async function getCleanPdfBytes({ bucket, ref, maxPages = null }) {
+  const sourceBytes = await getStoredPdfBytesCached({ bucket, ref });
+  const limit = maxPages ? Math.max(1, Math.floor(Number(maxPages))) : null;
+
+  if (!limit) {
+    return {
+      buffer: Buffer.from(sourceBytes.buffer, sourceBytes.byteOffset, sourceBytes.byteLength),
+      isTrimmed: false,
+    };
+  }
+
+  const baseKey = getCacheKeyForPdf({ bucket, ref });
+  const previewKey = `${baseKey}:preview:${limit}`;
+  const now = Date.now();
+  const cachedPreview = previewPdfCache.get(previewKey);
+  if (cachedPreview && now - cachedPreview.cachedAt < CACHE_TTL_MS) {
+    previewPdfCache.delete(previewKey);
+    previewPdfCache.set(previewKey, cachedPreview);
+    return cachedPreview.payload;
+  }
+
+  const sourceDoc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true });
+  const totalPages = Math.max(1, sourceDoc.getPageCount());
+  const pagesToCopy = Math.min(totalPages, limit);
+
+  let payload;
+  if (pagesToCopy >= totalPages) {
+    payload = {
+      buffer: Buffer.from(sourceBytes.buffer, sourceBytes.byteOffset, sourceBytes.byteLength),
+      isTrimmed: false,
+      totalPages,
+      allowedPages: totalPages,
+    };
+  } else {
+    const previewDoc = await PDFDocument.create();
+    const indices = Array.from({ length: pagesToCopy }, (_, i) => i);
+    const copiedPages = await previewDoc.copyPages(sourceDoc, indices);
+    for (const page of copiedPages) {
+      previewDoc.addPage(page);
+    }
+    const previewBytes = await previewDoc.save();
+    payload = {
+      buffer: Buffer.from(previewBytes.buffer, previewBytes.byteOffset, previewBytes.byteLength),
+      isTrimmed: true,
+      totalPages,
+      allowedPages: pagesToCopy,
+    };
+  }
+
+  if (previewPdfCache.size >= MAX_CACHED_PREVIEWS) {
+    const oldestKey = previewPdfCache.keys().next().value;
+    previewPdfCache.delete(oldestKey);
+  }
+  previewPdfCache.set(previewKey, { payload, cachedAt: now });
+  return payload;
+}
+
+/**
+ * Legacy helper: renders one requested page as a clean, un-watermarked WebP image buffer.
  */
 export async function renderProtectedPageWebp({
   bucket,
   ref,
   pageNumber,
-  watermarkLabel,
   scale = 1.65,
 }) {
   const bytes = await getStoredPdfBytesCached({ bucket, ref });
@@ -162,7 +197,6 @@ export async function renderProtectedPageWebp({
     ctx.fillRect(0, 0, width, height);
 
     await page.render({ canvasContext: ctx, viewport, canvasFactory }).promise;
-    stampForensicWatermark(ctx, width, height, watermarkLabel);
 
     const webpBuffer = canvas.toBuffer('image/webp', 82);
     return { buffer: webpBuffer, width, height, totalPages, pageNumber: targetPage };
@@ -173,18 +207,6 @@ export async function renderProtectedPageWebp({
 
 export async function getStoredPdfPageCount({ bucket, ref }) {
   const bytes = await getStoredPdfBytesCached({ bucket, ref });
-  const loadingTask = pdfjsLib.getDocument({
-    data: bytes.slice(),
-    standardFontDataUrl: STANDARD_FONTS_DIR,
-    cMapUrl: CMAPS_DIR,
-    cMapPacked: true,
-    disableFontFace: true,
-    verbosity: 0,
-  });
-  const pdfDoc = await loadingTask.promise;
-  try {
-    return Math.max(1, pdfDoc.numPages);
-  } finally {
-    await pdfDoc.destroy().catch(() => {});
-  }
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  return Math.max(1, doc.getPageCount());
 }

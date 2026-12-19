@@ -134,8 +134,8 @@ export default function DashboardShell({
           </div>
           <p className="mt-1 text-slate-300/90 leading-relaxed">
             {isAdmin
-              ? 'All course & test PDFs are served view-only with per-student watermarks.'
-              : 'Courses are view-only and watermarked with your account. No PDF downloads.'}
+              ? 'All course & test PDFs are served cleanly to authorized readers only.'
+              : 'Access your unlocked course books and mock test PDFs anytime.'}
           </p>
         </div>
       </div>

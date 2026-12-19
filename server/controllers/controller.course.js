@@ -11,6 +11,7 @@ import {
 } from '../utils/util.pdf.js';
 import {
   evictStoredPdfCache,
+  getCleanPdfBytes,
   renderProtectedPageWebp,
 } from '../utils/util.pdfRenderer.js';
 import {
@@ -36,13 +37,6 @@ async function resolveCourseAccess(course, user) {
     courseId: course._id,
   }).lean();
   return Boolean(granted);
-}
-
-function buildWatermarkLabel(user) {
-  if (user?.email) {
-    return `${user.email}`;
-  }
-  return 'THE CONCEPT • FREE PREVIEW';
 }
 
 export async function listPublishedCourses(req, res) {
@@ -108,7 +102,7 @@ export async function getCourseViewMeta(req, res) {
       hasAccess,
       isPreview: !hasAccess,
       downloadsDisabled: true,
-      watermarkLabel: buildWatermarkLabel(req.user),
+      documentUrl: `/api/courses/${course._id}/document`,
     });
   } catch (err) {
     console.error('[COURSES meta]', err);
@@ -117,8 +111,62 @@ export async function getCourseViewMeta(req, res) {
 }
 
 /**
- * Streams a single page rendered server-side as a watermarked WebP image.
- * Raw PDF bytes NEVER leave the server — downloading is disabled even for purchased students.
+ * Streams a clean, un-watermarked PDF directly to the browser viewer.
+ * - Unpurchased visitors / non-enrolled students receive strictly pages 1..previewPages (trimmed via pdf-lib).
+ * - Enrolled students & admin receive the full original PDF directly.
+ */
+export async function streamCourseDocument(req, res) {
+  try {
+    if (req.get('X-Concept-Viewer') !== '1') {
+      return res.status(403).json({
+        error: 'Direct downloads are disabled. Open this course inside the official viewer.',
+      });
+    }
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid course ID.' });
+    }
+
+    const course = await Course.findById(req.params.id).select('+pdfFilename').lean();
+    if (!course || (!course.isPublished && req.user?.role !== 'admin')) {
+      return res.status(404).json({ error: 'Course not found.' });
+    }
+
+    if (!storedPdfExistsLocallyOrOnDrive({ bucket: 'courses', ref: course.pdfFilename })) {
+      return res.status(404).json({ error: 'Course document is unavailable in storage.' });
+    }
+
+    const hasAccess = await resolveCourseAccess(course, req.user);
+    const totalPages = Math.max(1, course.totalPages || 1);
+    const allowedPages = hasAccess
+      ? totalPages
+      : Math.min(Math.max(1, course.previewPages || 3), totalPages);
+
+    const { buffer } = await getCleanPdfBytes({
+      bucket: 'courses',
+      ref: course.pdfFilename,
+      maxPages: hasAccess ? null : allowedPages,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Content-Length', String(buffer.length));
+    res.setHeader('Cache-Control', 'private, max-age=120');
+    res.setHeader('Vary', 'Cookie');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Allowed-Pages', String(allowedPages));
+    res.setHeader('X-Total-Pages', String(totalPages));
+    res.setHeader('X-Is-Preview', hasAccess ? 'false' : 'true');
+    return res.status(200).send(buffer);
+  } catch (err) {
+    console.error('[COURSES document]', err);
+    return res
+      .status(err.status || 500)
+      .json({ error: err.status ? err.message : 'Could not load course document.' });
+  }
+}
+
+/**
+ * Legacy single-page WebP stream (clean, no watermark).
  */
 export async function renderCourseProtectedPage(req, res) {
   try {
@@ -162,7 +210,6 @@ export async function renderCourseProtectedPage(req, res) {
       bucket: 'courses',
       ref: course.pdfFilename,
       pageNumber: pageNum,
-      watermarkLabel: buildWatermarkLabel(req.user),
       scale,
     });
 

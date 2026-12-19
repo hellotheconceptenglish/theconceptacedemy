@@ -538,8 +538,8 @@ export default function StudentDashboard() {
             <div className="rounded-xl border border-gold/40 bg-amber-50/60 px-4 py-3 text-xs text-slate-700 flex items-center gap-2.5">
               <ShieldCheck className="h-4 w-4 text-gold shrink-0" />
               <span>
-                All books are strictly <strong>view-only &amp; watermarked</strong> with your email
-                ID (<strong>{user?.email}</strong>). PDF downloads and printing are disabled.
+                Unlocked books open cleanly with all pages inside your browser reader.
+                Preview-only books show the opening sample pages until unlocked.
               </span>
             </div>
           </div>

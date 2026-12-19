@@ -36,6 +36,7 @@ export default function Footer() {
               <li><Link to="/" className="hover:text-gold-light transition-colors">Home</Link></li>
               <li><Link to="/about" className="hover:text-gold-light transition-colors">About Us</Link></li>
               <li><Link to="/programmes" className="hover:text-gold-light transition-colors">Academic Programmes</Link></li>
+              <li><Link to="/courses" className="hover:text-gold-light transition-colors">Courses &amp; Books</Link></li>
               <li><Link to="/competitive-edge" className="hover:text-gold-light transition-colors">Competitive Edge</Link></li>
               <li><Link to="/admissions" className="hover:text-gold-light transition-colors">Admissions</Link></li>
             </ul>

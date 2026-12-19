@@ -38,7 +38,7 @@ function DropdownGroup({ label, items }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1 px-2.5 py-2 text-sm font-medium rounded-md transition-colors ${
+        className={`inline-flex items-center gap-1 px-2 xl:px-2.5 py-2 text-sm font-medium whitespace-nowrap rounded-md transition-colors ${
           active ? 'text-navy bg-parchment' : 'text-slate-700 hover:text-navy hover:bg-parchment/70'
         }`}
         aria-expanded={open}
@@ -79,7 +79,7 @@ export default function Navbar() {
   }, [location.pathname]);
 
   const navClass = ({ isActive }) =>
-    `px-2.5 py-2 text-sm font-medium rounded-md transition-colors ${
+    `px-2 xl:px-2.5 py-2 text-sm font-medium rounded-md whitespace-nowrap transition-colors ${
       isActive ? 'text-navy bg-parchment' : 'text-slate-700 hover:text-navy hover:bg-parchment/70'
     }`;
 
@@ -129,12 +129,15 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Links */}
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-0.5 xl:gap-1">
             <NavLink to="/" end className={navClass}>
               Home
             </NavLink>
             <NavLink to="/about" className={navClass}>
               About
+            </NavLink>
+            <NavLink to="/courses" className={navClass}>
+              Courses
             </NavLink>
             <DropdownGroup label="Academics" items={ACADEMICS_LINKS} />
             <DropdownGroup label="Tests & Results" items={ASSESSMENTS_LINKS} />
@@ -196,6 +199,7 @@ export default function Navbar() {
             {[
               { to: '/', label: 'Home' },
               { to: '/about', label: 'About Us' },
+              { to: '/courses', label: 'Courses & Books' },
               { to: '/programmes', label: 'Academic Programmes' },
               { to: '/competitive-edge', label: 'Competitive Edge' },
               { to: '/mock-tests', label: 'Weekly Mock Tests' },

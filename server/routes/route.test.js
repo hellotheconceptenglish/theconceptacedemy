@@ -9,6 +9,7 @@ import {
   listAuthenticatedTests,
   listPublicTests,
   renderTestProtectedPage,
+  streamTestDocument,
 } from '../controllers/controller.test.js';
 import { requireAdmin, requireAuth } from '../middleware/middleware.auth.js';
 import { uploadTestPdfs } from '../middleware/middleware.upload.js';
@@ -26,8 +27,9 @@ const testPageLimiter = rateLimit({
 router.get('/public', listPublicTests);
 router.get('/', requireAuth, listAuthenticatedTests);
 
-// Protected view-only watermarked page streaming (no raw PDF download!)
+// Clean PDF viewer streaming (no watermark)
 router.get('/:id/meta/:kind', requireAuth, getTestViewMeta);
+router.get('/:id/document/:kind', requireAuth, streamTestDocument);
 router.post('/:id/page/:kind/:pageNum', testPageLimiter, requireAuth, renderTestProtectedPage);
 router.all('/:id/pdf/:kind', blockRawTestDownload);
 

@@ -1000,7 +1000,7 @@ export default function AdminDashboard() {
                           : 'Click to select Course PDF * (max 25 MB)'}
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Stored privately &amp; rendered view-only with watermarks
+                        Stored privately &amp; served cleanly (preview pages only for public users)
                       </p>
                     </>
                   )}

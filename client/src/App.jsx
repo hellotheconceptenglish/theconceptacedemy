@@ -8,6 +8,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import HomePage from './pages/HomePage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import ProgrammesPage from './pages/ProgrammesPage.jsx';
+import CoursesPage from './pages/CoursesPage.jsx';
 import CompetitiveEdgePage from './pages/CompetitiveEdgePage.jsx';
 import MockTestsPage from './pages/MockTestsPage.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
@@ -32,6 +33,7 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/programmes" element={<ProgrammesPage />} />
+              <Route path="/courses" element={<CoursesPage />} />
               <Route path="/competitive-edge" element={<CompetitiveEdgePage />} />
               <Route path="/mock-tests" element={<MockTestsPage />} />
               <Route path="/resources" element={<ResourcesPage />} />
