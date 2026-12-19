@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { KeyRound, Mail, ShieldCheck } from 'lucide-react';
+import { KeyRound, Mail } from 'lucide-react';
 import Seo from '../components/Seo.jsx';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -45,10 +45,12 @@ export default function AdminLoginPage() {
       <Seo title="Admin Login" description="Private management login for THE CONCEPT Academy." />
       <div className="mx-auto max-w-md px-4 py-14 sm:py-20">
         <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden animate-fade-in">
-          <div className="bg-navy-deep px-6 py-6 text-white text-center border-b-4 border-gold">
-            <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-gold/20 text-gold-light">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
+          <div className="bg-navy-mesh px-6 py-6 text-white text-center border-b-4 border-gold">
+            <img
+              src="/images/the-concept-logo.jpg"
+              alt="THE CONCEPT Academy logo"
+              className="mx-auto mb-3 h-16 w-16 rounded-full object-cover ring-2 ring-gold-light/70 shadow-lg"
+            />
             <h1 className="font-display text-2xl font-bold">Admin Portal</h1>
             <p className="mt-1 text-xs text-slate-300">
               {SITE.name} &bull; Teacher Management Access

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, MapPin, Phone, Mail, Clock } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock } from 'lucide-react';
 import { SITE } from '../config/site.js';
 
 export default function Footer() {
@@ -9,10 +9,12 @@ export default function Footer() {
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4 lg:gap-8">
           {/* Identity */}
           <div className="col-span-2 lg:col-span-1 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-navy text-gold-light border border-gold/30">
-                <BookOpen className="h-5 w-5" />
-              </div>
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/the-concept-logo.jpg"
+                alt="THE CONCEPT Academy logo"
+                className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-gold/60 shadow-md bg-navy-deep"
+              />
               <div>
                 <p className="font-display text-base font-bold text-white tracking-wide">
                   {SITE.name}
@@ -52,7 +54,7 @@ export default function Footer() {
               <li><Link to="/resources" className="hover:text-gold-light transition-colors">Learning Resources</Link></li>
               <li><Link to="/results" className="hover:text-gold-light transition-colors">Results &amp; Achievements</Link></li>
               <li><Link to="/announcements" className="hover:text-gold-light transition-colors">Announcements</Link></li>
-              <li className="pt-1 border-t border-slate-800">
+              <li className="pt-1 border-t border-gold/20">
                 <Link to="/login" className="text-gold-light hover:underline">Student Login</Link>
                 <span className="mx-2 text-slate-600">|</span>
                 <Link to="/admin/login" className="text-slate-400 hover:text-gold-light">Admin Login</Link>
@@ -90,7 +92,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 sm:mt-10 pt-5 sm:pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] text-slate-400">
+        <div className="mt-8 sm:mt-10 pt-5 sm:pt-6 border-t border-gold/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] text-slate-400">
           <p>&copy; {new Date().getFullYear()} {SITE.name} — {SITE.subtitle}. All rights reserved.</p>
           <p>Manual offline admissions &amp; course activation via WhatsApp — no online payments collected.</p>
         </div>

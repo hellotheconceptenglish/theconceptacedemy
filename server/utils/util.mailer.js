@@ -36,25 +36,25 @@ export async function sendOtpEmail({ to, name, otp, purpose = 'login' }) {
       : 'A sign-in request was received for your account at THE CONCEPT — English Language & Literature Academy. Enter the one-time password below to complete your login:';
 
   const html = `
-    <div style="font-family: Georgia, serif; background:#FAF8F4; padding:32px 16px; color:#1E293B;">
-      <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #E4DFD5; border-radius:8px; overflow:hidden;">
-        <div style="background:#16243E; padding:24px 28px; text-align:center;">
+    <div style="font-family: Georgia, serif; background:#FBF8F2; padding:32px 16px; color:#2B1F21;">
+      <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #E3D7C5; border-radius:8px; overflow:hidden;">
+        <div style="background:linear-gradient(135deg,#240305,#50090E); padding:24px 28px; text-align:center; border-bottom:3px solid #B68A3E;">
           <div style="font-size:20px; font-weight:bold; color:#FFFFFF; letter-spacing:2px;">THE CONCEPT</div>
-          <div style="font-size:12px; color:#E4C98A; margin-top:4px; letter-spacing:1px;">English Language &amp; Literature Academy</div>
+          <div style="font-size:12px; color:#F3DFAC; margin-top:4px; letter-spacing:1px;">English Language &amp; Literature Academy</div>
         </div>
         <div style="padding:28px;">
-          <h2 style="margin:0 0 12px; font-size:18px; color:#16243E;">${heading}</h2>
-          <p style="font-family: Arial, sans-serif; font-size:14px; line-height:1.6; color:#334155; margin:0 0 20px;">
+          <h2 style="margin:0 0 12px; font-size:18px; color:#50090E;">${heading}</h2>
+          <p style="font-family: Arial, sans-serif; font-size:14px; line-height:1.6; color:#3D2E30; margin:0 0 20px;">
             Dear ${name ? String(name).replace(/[<>]/g, '') : 'Student'},<br/><br/>${intro}
           </p>
-          <div style="background:#F2EFE9; border:1px dashed #A67C2E; border-radius:6px; padding:18px; text-align:center; margin:0 0 20px;">
-            <span style="font-family: 'Courier New', monospace; font-size:32px; font-weight:bold; letter-spacing:10px; color:#16243E;">${otp}</span>
+          <div style="background:#F3ECE0; border:1px dashed #B68A3E; border-radius:6px; padding:18px; text-align:center; margin:0 0 20px;">
+            <span style="font-family: 'Courier New', monospace; font-size:32px; font-weight:bold; letter-spacing:10px; color:#50090E;">${otp}</span>
           </div>
-          <p style="font-family: Arial, sans-serif; font-size:12px; line-height:1.6; color:#64748B; margin:0;">
+          <p style="font-family: Arial, sans-serif; font-size:12px; line-height:1.6; color:#6E5C5E; margin:0;">
             This OTP is valid for <strong>10 minutes</strong>. Do not share this code with anyone. If you did not request this, you can safely ignore this email.
           </p>
         </div>
-        <div style="background:#F2EFE9; padding:14px 28px; text-align:center; font-family: Arial, sans-serif; font-size:11px; color:#64748B;">
+        <div style="background:#F3ECE0; padding:14px 28px; text-align:center; font-family: Arial, sans-serif; font-size:11px; color:#6E5C5E;">
           Maintaining Legacy. Delivering Success. &bull; Medinipur, West Bengal
         </div>
       </div>

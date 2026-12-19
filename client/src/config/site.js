@@ -7,7 +7,7 @@ export const SITE = {
   address: 'Station Road, Near Midnapore College Gate, Medinipur, West Bengal 721101',
   phoneDisplay: '+91 97339 51297',
   whatsappNumber: '919733951297',
-  email: 'info@theconceptmedinipur.in',
+  email: 'hello.theconcept@yahoo.com',
   hours: 'Monday – Sunday: 7:00 AM – 8:30 PM (Sunday Mock Tests: 9:00 AM)',
   sessionLabel: 'Academic Session 2026–27',
 };
@@ -247,13 +247,13 @@ export const BOARD_SHOWCASE = [
     board: 'ICSE',
     range: 'Classes VI–X',
     tagline: 'Precision grammar, composition & textual drama mastery.',
-    accent: 'from-[#16243E] to-[#243B64]',
+    accent: 'from-[#50090E] to-[#7A161D]',
   },
   {
     board: 'ISC',
     range: 'Classes XI–XII',
     tagline: 'Critical essays, Shakespeare & high-scoring evaluative writing.',
-    accent: 'from-[#6D2634] to-[#4A1722]',
+    accent: 'from-[#2D0508] to-[#5E0E14]',
   },
   {
     board: 'CBSE',

@@ -391,7 +391,7 @@ export default function PdfReaderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-slate-900/95 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex flex-col bg-[#1B0305]/95 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={displayTitle}

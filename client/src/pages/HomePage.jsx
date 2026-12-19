@@ -170,13 +170,20 @@ export default function HomePage() {
                     className="h-[230px] sm:h-[360px] lg:h-[400px] w-full object-cover object-center"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/92 via-navy-deep/20 to-transparent" />
-                  <div className="absolute bottom-0 inset-x-0 p-4 sm:p-5">
-                    <p className="font-display italic text-gold-light text-sm sm:text-base">
-                      &ldquo;{SITE.motto}&rdquo;
-                    </p>
-                    <p className="mt-0.5 text-[11px] sm:text-xs text-slate-200">
-                      {SITE.name} &bull; {SITE.subtitle}
-                    </p>
+                  <div className="absolute bottom-0 inset-x-0 p-4 sm:p-5 flex items-center gap-3.5">
+                    <img
+                      src="/images/the-concept-logo.jpg"
+                      alt="THE CONCEPT Academy official emblem"
+                      className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-full object-cover ring-2 ring-gold-light/80 shadow-lg"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-display italic text-gold-light text-sm sm:text-base">
+                        &ldquo;{SITE.motto}&rdquo;
+                      </p>
+                      <p className="mt-0.5 text-[11px] sm:text-xs text-slate-200 truncate">
+                        {SITE.name} &bull; {SITE.subtitle}
+                      </p>
+                    </div>
                   </div>
                 </div>
 

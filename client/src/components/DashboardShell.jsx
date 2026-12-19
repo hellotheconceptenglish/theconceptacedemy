@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
-  BookOpen,
   LogOut,
   Menu,
   ShieldCheck,
@@ -43,9 +42,11 @@ export default function DashboardShell({
       {/* Brand Header */}
       <div className="flex items-center justify-between gap-3 px-5 py-5 border-b border-white/10">
         <Link to="/" className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold/20 border border-gold/40 text-gold-light">
-            <BookOpen className="h-5 w-5" />
-          </div>
+          <img
+            src="/images/the-concept-logo.jpg"
+            alt="THE CONCEPT Academy logo"
+            className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-gold/60 shadow-sm bg-navy-deep"
+          />
           <div className="min-w-0 leading-tight">
             <span className="block font-display text-sm font-bold tracking-wide text-white truncate">
               {SITE.name}
@@ -185,7 +186,7 @@ export default function DashboardShell({
       {drawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#180204]/65 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
           />
           <aside className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl">

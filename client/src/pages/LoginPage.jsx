@@ -124,7 +124,12 @@ export default function LoginPage() {
       />
       <div className="mx-auto max-w-lg px-4 py-12 sm:py-16">
         <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden animate-fade-in">
-          <div className="bg-navy px-6 py-6 text-white text-center border-b-4 border-gold">
+          <div className="bg-navy-mesh px-6 py-6 text-white text-center border-b-4 border-gold">
+            <img
+              src="/images/the-concept-logo.jpg"
+              alt="THE CONCEPT Academy logo"
+              className="mx-auto mb-3 h-16 w-16 rounded-full object-cover ring-2 ring-gold-light/70 shadow-lg"
+            />
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-light">
               {SITE.name} Portal
             </p>

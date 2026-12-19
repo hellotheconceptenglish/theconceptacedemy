@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { BookOpen, ChevronDown, Menu, X, User, ShieldCheck } from 'lucide-react';
+import { ChevronDown, Menu, X, User, ShieldCheck } from 'lucide-react';
 import { SITE } from '../config/site.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -115,9 +115,11 @@ export default function Navbar() {
       <nav aria-label="Main navigation" className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
         <div className="flex h-16 items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-navy text-gold-light">
-              <BookOpen className="h-5 w-5" />
-            </div>
+            <img
+              src="/images/the-concept-logo.jpg"
+              alt="THE CONCEPT Academy logo"
+              className="h-10 w-10 rounded-full object-cover ring-2 ring-gold/65 shadow-sm bg-navy-deep"
+            />
             <div className="leading-tight">
               <span className="block font-display text-base font-bold tracking-wide text-navy">
                 {SITE.name}

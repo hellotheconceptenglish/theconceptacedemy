@@ -1,13 +1,13 @@
 import { BookOpen, ShieldCheck } from 'lucide-react';
 
 const BOARD_PALETTES = {
-  ICSE: { bg: 'from-[#16243E] via-[#1D3154] to-[#0F192B]', badge: 'bg-gold text-white', accent: 'border-gold-light/40' },
-  ISC: { bg: 'from-[#6D2634] via-[#531B26] to-[#340F17]', badge: 'bg-gold-light text-navy', accent: 'border-gold-light/45' },
-  CBSE: { bg: 'from-[#174D3C] via-[#123E30] to-[#0B281F]', badge: 'bg-gold-light text-navy', accent: 'border-emerald-200/30' },
-  'West Bengal Board': { bg: 'from-[#6F5017] via-[#583F11] to-[#3B2A0A]', badge: 'bg-white text-navy', accent: 'border-gold-light/45' },
-  'Specialised Grammar': { bg: 'from-[#2A3347] via-[#1C2332] to-[#111622]', badge: 'bg-gold text-white', accent: 'border-gold-light/40' },
-  'Exercise-Based Learning': { bg: 'from-[#1D3B4C] via-[#152D3B] to-[#0D1E28]', badge: 'bg-gold-light text-navy', accent: 'border-sky-200/30' },
-  'Competitive Edge': { bg: 'from-[#0D1628] via-[#1E2B4A] to-[#4B232D]', badge: 'bg-gold-bright text-navy-deep', accent: 'border-gold-light/50' },
+  ICSE: { bg: 'from-[#50090E] via-[#660E14] to-[#2B0406]', badge: 'bg-gold text-white', accent: 'border-gold-light/45' },
+  ISC: { bg: 'from-[#2F0407] via-[#4A080C] to-[#1D0203]', badge: 'bg-gold-light text-navy', accent: 'border-gold-light/50' },
+  CBSE: { bg: 'from-[#174B3A] via-[#123A2D] to-[#0B241C]', badge: 'bg-gold-light text-navy', accent: 'border-gold-light/35' },
+  'West Bengal Board': { bg: 'from-[#7A5518] via-[#5E4111] to-[#3B2809]', badge: 'bg-white text-navy', accent: 'border-gold-light/45' },
+  'Specialised Grammar': { bg: 'from-[#3D1419] via-[#2A0D10] to-[#180608]', badge: 'bg-gold text-white', accent: 'border-gold-light/40' },
+  'Exercise-Based Learning': { bg: 'from-[#5B2125] via-[#3F1518] to-[#240A0C]', badge: 'bg-gold-light text-navy', accent: 'border-gold-light/35' },
+  'Competitive Edge': { bg: 'from-[#240305] via-[#5C0B10] to-[#8F6522]', badge: 'bg-gold-bright text-navy-deep', accent: 'border-gold-light/55' },
 };
 
 export default function CourseBookCover({ course, compact = false }) {
