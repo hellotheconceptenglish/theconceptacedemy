@@ -1,0 +1,11 @@
+node_modules/
+client/dist/
+server/.env
+server/storage/courses/*
+server/storage/previews/*
+server/storage/tests/*
+!server/storage/courses/.gitkeep
+!server/storage/previews/.gitkeep
+!server/storage/tests/.gitkeep
+*.log
+.DS_Store

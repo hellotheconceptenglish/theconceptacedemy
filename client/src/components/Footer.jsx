@@ -1,0 +1,99 @@
+import { Link } from 'react-router-dom';
+import { BookOpen, MapPin, Phone, Mail, Clock } from 'lucide-react';
+import { SITE } from '../config/site.js';
+
+export default function Footer() {
+  return (
+    <footer className="bg-navy-deep text-slate-300 border-t-4 border-gold">
+      <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 pt-10 pb-24 sm:py-12">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4 lg:gap-8">
+          {/* Identity */}
+          <div className="col-span-2 lg:col-span-1 space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-navy text-gold-light border border-gold/30">
+                <BookOpen className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-display text-base font-bold text-white tracking-wide">
+                  {SITE.name}
+                </p>
+                <p className="text-[11px] text-gold-light">{SITE.subtitle}</p>
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-slate-400">
+              Dedicated to conceptual clarity, systematic instruction, and disciplined practice in
+              English Language &amp; Literature in Medinipur, West Bengal.
+            </p>
+            <p className="font-display italic text-xs text-gold-light">{SITE.motto}</p>
+          </div>
+
+          {/* Public Pages */}
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-white mb-3">
+              Academy
+            </h3>
+            <ul className="space-y-2 text-xs">
+              <li><Link to="/" className="hover:text-gold-light transition-colors">Home</Link></li>
+              <li><Link to="/about" className="hover:text-gold-light transition-colors">About Us</Link></li>
+              <li><Link to="/programmes" className="hover:text-gold-light transition-colors">Academic Programmes</Link></li>
+              <li><Link to="/competitive-edge" className="hover:text-gold-light transition-colors">Competitive Edge</Link></li>
+              <li><Link to="/admissions" className="hover:text-gold-light transition-colors">Admissions</Link></li>
+            </ul>
+          </div>
+
+          {/* Resources & Portals */}
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-white mb-3">
+              Academics &amp; Portals
+            </h3>
+            <ul className="space-y-2 text-xs">
+              <li><Link to="/mock-tests" className="hover:text-gold-light transition-colors">Weekly Mock Tests</Link></li>
+              <li><Link to="/resources" className="hover:text-gold-light transition-colors">Learning Resources</Link></li>
+              <li><Link to="/results" className="hover:text-gold-light transition-colors">Results &amp; Achievements</Link></li>
+              <li><Link to="/announcements" className="hover:text-gold-light transition-colors">Announcements</Link></li>
+              <li className="pt-1 border-t border-slate-800">
+                <Link to="/login" className="text-gold-light hover:underline">Student Login</Link>
+                <span className="mx-2 text-slate-600">|</span>
+                <Link to="/admin/login" className="text-slate-400 hover:text-gold-light">Admin Login</Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Contact */}
+          <div className="col-span-2 lg:col-span-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-white mb-3">
+              Contact Centre
+            </h3>
+            <ul className="space-y-2.5 text-xs text-slate-300">
+              <li className="flex items-start gap-2">
+                <MapPin className="h-4 w-4 text-gold-light shrink-0 mt-0.5" />
+                <span>{SITE.location}</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Phone className="h-4 w-4 text-gold-light shrink-0" />
+                <a href={`tel:${SITE.phoneDisplay.replace(/\s+/g, '')}`} className="hover:text-white">
+                  {SITE.phoneDisplay}
+                </a>
+              </li>
+              <li className="flex items-center gap-2 min-w-0">
+                <Mail className="h-4 w-4 text-gold-light shrink-0" />
+                <a href={`mailto:${SITE.email}`} className="hover:text-white break-all">
+                  {SITE.email}
+                </a>
+              </li>
+              <li className="flex items-start gap-2">
+                <Clock className="h-4 w-4 text-gold-light shrink-0 mt-0.5" />
+                <span>{SITE.hours}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-8 sm:mt-10 pt-5 sm:pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] text-slate-400">
+          <p>&copy; {new Date().getFullYear()} {SITE.name} — {SITE.subtitle}. All rights reserved.</p>
+          <p>Manual offline admissions &amp; course activation via WhatsApp — no online payments collected.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
