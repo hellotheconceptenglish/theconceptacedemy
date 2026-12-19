@@ -1,8 +1,26 @@
 import nodemailer from 'nodemailer';
 
 let cachedTransport = null;
+let cachedGmailAccessToken = null;
+let cachedGmailExpiryMs = 0;
 
-function isSmtpConfigured() {
+function getGmailOAuthConfig() {
+  const clientId = (process.env.GMAIL_CLIENT_ID || process.env.GDRIVE_CLIENT_ID || '').trim();
+  const clientSecret = (
+    process.env.GMAIL_CLIENT_SECRET ||
+    process.env.GDRIVE_CLIENT_SECRET ||
+    ''
+  ).trim();
+  const refreshToken = (process.env.GMAIL_REFRESH_TOKEN || '').trim();
+  return { clientId, clientSecret, refreshToken };
+}
+
+export function isGmailApiConfigured() {
+  const { clientId, clientSecret, refreshToken } = getGmailOAuthConfig();
+  return Boolean(clientId && clientSecret && refreshToken);
+}
+
+export function isSmtpConfigured() {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
@@ -17,12 +35,117 @@ function getTransport() {
     host: process.env.SMTP_HOST,
     port,
     secure,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
   });
   return cachedTransport;
+}
+
+async function getGmailAccessToken() {
+  if (cachedGmailAccessToken && Date.now() < cachedGmailExpiryMs - 60_000) {
+    return cachedGmailAccessToken;
+  }
+
+  const { clientId, clientSecret, refreshToken } = getGmailOAuthConfig();
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    }),
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.access_token) {
+    throw new Error(
+      `Gmail API auth failed: ${data?.error_description || data?.error || res.status}`
+    );
+  }
+
+  cachedGmailAccessToken = data.access_token;
+  cachedGmailExpiryMs = Date.now() + Number(data.expires_in || 3600) * 1000;
+  return cachedGmailAccessToken;
+}
+
+function wrapBase64(str) {
+  const b64 = Buffer.from(str, 'utf8').toString('base64');
+  return b64.match(/.{1,76}/g)?.join('\r\n') || '';
+}
+
+function encodeHeaderUtf8(val) {
+  return `=?UTF-8?B?${Buffer.from(String(val), 'utf8').toString('base64')}?=`;
+}
+
+function formatFromHeader() {
+  const raw = (
+    process.env.EMAIL_FROM ||
+    (process.env.SMTP_USER ? `"THE CONCEPT Academy" <${process.env.SMTP_USER}>` : '')
+  ).trim();
+  const match = raw.match(/^"?([^"<]+)"?\s*<([^>]+)>$/);
+  if (match) {
+    const displayName = match[1].trim();
+    const addr = match[2].trim();
+    return `${encodeHeaderUtf8(displayName)} <${addr}>`;
+  }
+  return raw;
+}
+
+function buildMimeMessage({ from, to, subject, text, html }) {
+  const boundary = `concept_mail_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+  const lines = [
+    ...(from ? [`From: ${from}`] : []),
+    `To: ${to}`,
+    `Subject: ${encodeHeaderUtf8(subject)}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    wrapBase64(text),
+    '',
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    wrapBase64(html),
+    '',
+    `--${boundary}--`,
+  ];
+  return lines.join('\r\n');
+}
+
+async function sendViaGmailApi({ from, to, subject, text, html }) {
+  const accessToken = await getGmailAccessToken();
+  const mime = buildMimeMessage({ from, to, subject, text, html });
+  const raw = Buffer.from(mime, 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ raw }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Gmail API send failed (${res.status}): ${errText.slice(0, 240)}`);
+  }
 }
 
 export async function sendOtpEmail({ to, name, otp, purpose = 'login' }) {
@@ -62,24 +185,39 @@ export async function sendOtpEmail({ to, name, otp, purpose = 'login' }) {
   `;
 
   const text = `${heading}\n\nDear ${name || 'Student'},\n\n${intro}\n\nOTP: ${otp}\n\nValid for 10 minutes. Do not share this code.\n\n— THE CONCEPT, Medinipur`;
+  const subject = `${otp} — THE CONCEPT Verification OTP`;
 
-  if (!isSmtpConfigured()) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('SMTP email service is not configured on the server.');
-    }
-    console.log('\n======================================================');
-    console.log(`[MAILER DEV MODE] SMTP not configured. OTP for ${to} (${purpose}): ${otp}`);
-    console.log('======================================================\n');
-    return { deliveredVia: 'console' };
+  // 1. Preferred: Gmail API over HTTPS (port 443 — works on Render free tier!)
+  if (isGmailApiConfigured()) {
+    await sendViaGmailApi({
+      from: formatFromHeader(),
+      to,
+      subject,
+      text,
+      html,
+    });
+    return { deliveredVia: 'gmail-api' };
   }
 
-  const from = process.env.EMAIL_FROM || `"THE CONCEPT Academy" <${process.env.SMTP_USER}>`;
-  await getTransport().sendMail({
-    from,
-    to,
-    subject: `${otp} — THE CONCEPT Verification OTP`,
-    text,
-    html,
-  });
-  return { deliveredVia: 'smtp' };
+  // 2. Fallback: SMTP (works on localhost & paid hosts with open SMTP ports)
+  if (isSmtpConfigured()) {
+    const from = process.env.EMAIL_FROM || `"THE CONCEPT Academy" <${process.env.SMTP_USER}>`;
+    await getTransport().sendMail({
+      from,
+      to,
+      subject,
+      text,
+      html,
+    });
+    return { deliveredVia: 'smtp' };
+  }
+
+  // 3. Dev console fallback when neither Gmail API nor SMTP is configured
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Email service is not configured on the server.');
+  }
+  console.log('\n======================================================');
+  console.log(`[MAILER DEV MODE] No email transport configured. OTP for ${to} (${purpose}): ${otp}`);
+  console.log('======================================================\n');
+  return { deliveredVia: 'console' };
 }

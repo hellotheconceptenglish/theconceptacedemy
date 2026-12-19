@@ -13,6 +13,7 @@ import announcementRoutes from './routes/route.announcement.js';
 import courseRoutes from './routes/route.course.js';
 import testRoutes from './routes/route.test.js';
 import { isGDriveConfigured } from './utils/util.storage.js';
+import { isGmailApiConfigured, isSmtpConfigured } from './utils/util.mailer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -106,9 +107,13 @@ async function start() {
           ? '[STORAGE] Google Drive PRIVATE storage ACTIVE (15 GB free, zero public links).'
           : '[STORAGE] Local private disk storage active (add GDRIVE_* keys in .env to switch to Google Drive).'
       );
-      if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+      if (isGmailApiConfigured()) {
+        console.log('[MAILER] Gmail API (HTTPS port 443) ACTIVE — Render-compatible OTP delivery.');
+      } else if (isSmtpConfigured()) {
+        console.log('[MAILER] SMTP configured (note: Render free tier blocks outbound SMTP ports).');
+      } else {
         console.log(
-          '[MAILER] SMTP_USER / SMTP_PASS not set — OTP emails will print to this console in dev mode.'
+          '[MAILER] No email transport configured — OTP emails will print to this console in dev mode.'
         );
       }
     });
