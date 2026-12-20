@@ -37,10 +37,8 @@ export default function Footer() {
             <ul className="space-y-2 text-xs">
               <li><Link to="/" className="hover:text-gold-light transition-colors">Home</Link></li>
               <li><Link to="/about" className="hover:text-gold-light transition-colors">About Us</Link></li>
-              <li><Link to="/programmes" className="hover:text-gold-light transition-colors">Academic Programmes</Link></li>
-              <li><Link to="/courses" className="hover:text-gold-light transition-colors">Courses &amp; Books</Link></li>
-              <li><Link to="/study-materials" className="hover:text-gold-light transition-colors">Study Materials</Link></li>
-              <li><Link to="/competitive-edge" className="hover:text-gold-light transition-colors">Competitive Edge</Link></li>
+              <li><Link to="/programmes" className="hover:text-gold-light transition-colors">Academics &amp; Competitive</Link></li>
+              <li><Link to="/courses" className="hover:text-gold-light transition-colors">Courses &amp; Study Materials</Link></li>
               <li><Link to="/admissions" className="hover:text-gold-light transition-colors">Admissions</Link></li>
             </ul>
           </div>
@@ -51,9 +49,7 @@ export default function Footer() {
               Academics &amp; Portals
             </h3>
             <ul className="space-y-2 text-xs">
-              <li><Link to="/mock-tests" className="hover:text-gold-light transition-colors">Weekly Mock Tests</Link></li>
-              <li><Link to="/resources" className="hover:text-gold-light transition-colors">Learning Resources</Link></li>
-              <li><Link to="/results" className="hover:text-gold-light transition-colors">Results &amp; Achievements</Link></li>
+              <li><Link to="/mock-tests" className="hover:text-gold-light transition-colors">Tests &amp; Results</Link></li>
               <li><Link to="/announcements" className="hover:text-gold-light transition-colors">Announcements</Link></li>
               <li className="pt-1 border-t border-gold/20">
                 <Link to="/login" className="text-gold-light hover:underline">Student Login</Link>

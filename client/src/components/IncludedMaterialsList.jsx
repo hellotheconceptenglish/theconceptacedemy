@@ -1,7 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Layers, Lock, Sparkles, Unlock } from 'lucide-react';
 
-export default function IncludedMaterialsList({ materials = [], compact = false }) {
+export default function IncludedMaterialsList({
+  materials = [],
+  compact = false,
+  onSelectMaterial = null,
+}) {
   if (!Array.isArray(materials) || materials.length === 0) return null;
 
   return (
@@ -12,18 +16,16 @@ export default function IncludedMaterialsList({ materials = [], compact = false 
     >
       <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-navy">
         <Layers className="h-3.5 w-3.5 text-gold shrink-0" />
-        <span>Included Study Material{materials.length === 1 ? '' : 's'} ({materials.length})</span>
+        <span>
+          Included Study Material{materials.length === 1 ? '' : 's'} ({materials.length})
+        </span>
       </p>
       <div className="flex flex-col gap-1.5">
         {materials.map((m) => {
           const isFree = Boolean(m.isFree);
           const unlocked = Boolean(m.hasAccess);
-          return (
-            <Link
-              key={m._id}
-              to={`/study-materials?material=${encodeURIComponent(m._id)}`}
-              className="group flex items-center justify-between gap-2 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs transition-all hover:border-gold hover:bg-amber-50/40"
-            >
+          const inner = (
+            <>
               <span className="truncate font-medium text-navy group-hover:text-navy-soft">
                 {m.title}
               </span>
@@ -46,6 +48,32 @@ export default function IncludedMaterialsList({ materials = [], compact = false 
                 )}
                 <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-gold transition-colors" />
               </span>
+            </>
+          );
+
+          const sharedClass =
+            'group w-full text-left flex items-center justify-between gap-2 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs transition-all hover:border-gold hover:bg-amber-50/40';
+
+          if (onSelectMaterial) {
+            return (
+              <button
+                key={m._id}
+                type="button"
+                onClick={() => onSelectMaterial(m)}
+                className={sharedClass}
+              >
+                {inner}
+              </button>
+            );
+          }
+
+          return (
+            <Link
+              key={m._id}
+              to={`/courses?material=${encodeURIComponent(m._id)}#study-materials`}
+              className={sharedClass}
+            >
+              {inner}
             </Link>
           );
         })}

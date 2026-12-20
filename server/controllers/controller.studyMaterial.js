@@ -325,7 +325,7 @@ export async function adminCreateMaterial(req, res) {
       return res.status(400).json({ error: 'Unable to read this PDF. Please upload a valid PDF.' });
     }
 
-    const isFree = parseBool(req.body?.isFree, true);
+    const isFree = parseBool(req.body?.isFree, false);
     const rawBoard = sanitizeString(req.body?.board, 60);
     const board = BOARD_SET.has(rawBoard)
       ? rawBoard
@@ -448,7 +448,7 @@ export async function adminUpdateMaterial(req, res) {
     }
 
     if (req.body?.isFree !== undefined) {
-      material.isFree = parseBool(req.body.isFree, true);
+      material.isFree = parseBool(req.body.isFree, false);
     }
     if (material.isFree) {
       material.feeLabel = 'Free';

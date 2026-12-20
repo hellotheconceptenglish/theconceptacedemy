@@ -28,7 +28,7 @@ const studyMaterialSchema = new mongoose.Schema(
     },
     isFree: {
       type: Boolean,
-      default: true,
+      default: false,
     },
     feeLabel: {
       type: String,

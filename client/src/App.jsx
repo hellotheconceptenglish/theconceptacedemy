@@ -9,11 +9,7 @@ import HomePage from './pages/HomePage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import ProgrammesPage from './pages/ProgrammesPage.jsx';
 import CoursesPage from './pages/CoursesPage.jsx';
-import StudyMaterialsPage from './pages/StudyMaterialsPage.jsx';
-import CompetitiveEdgePage from './pages/CompetitiveEdgePage.jsx';
 import MockTestsPage from './pages/MockTestsPage.jsx';
-import ResourcesPage from './pages/ResourcesPage.jsx';
-import ResultsPage from './pages/ResultsPage.jsx';
 import AnnouncementsPage from './pages/AnnouncementsPage.jsx';
 import AdmissionsPage from './pages/AdmissionsPage.jsx';
 import ContactPage from './pages/ContactPage.jsx';
@@ -35,11 +31,11 @@ export default function App() {
               <Route path="/about" element={<AboutPage />} />
               <Route path="/programmes" element={<ProgrammesPage />} />
               <Route path="/courses" element={<CoursesPage />} />
-              <Route path="/study-materials" element={<StudyMaterialsPage />} />
-              <Route path="/competitive-edge" element={<CompetitiveEdgePage />} />
+              <Route path="/study-materials" element={<Navigate to="/courses#study-materials" replace />} />
+              <Route path="/competitive-edge" element={<Navigate to="/programmes#competitive-edge" replace />} />
               <Route path="/mock-tests" element={<MockTestsPage />} />
-              <Route path="/resources" element={<ResourcesPage />} />
-              <Route path="/results" element={<ResultsPage />} />
+              <Route path="/resources" element={<Navigate to="/courses" replace />} />
+              <Route path="/results" element={<Navigate to="/mock-tests#achievements" replace />} />
               <Route path="/announcements" element={<AnnouncementsPage />} />
               <Route path="/admissions" element={<AdmissionsPage />} />
               <Route path="/contact" element={<ContactPage />} />

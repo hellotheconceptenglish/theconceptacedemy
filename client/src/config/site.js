@@ -158,41 +158,6 @@ export const COMPETITIVE_EXAMS = [
   { name: 'Descriptive Writing Special', detail: 'Structured analytical essays, reports & precision translation drills.' },
 ];
 
-export const PRACTICE_MCQS = [
-  {
-    id: 'q1',
-    topic: 'Subject–Verb Concord',
-    question: 'Neither the principal nor the teachers _____ present at the rehearsal yesterday.',
-    options: ['was', 'were', 'has been', 'is'],
-    answerIndex: 1,
-    explanation: 'With "neither...nor", the verb agrees with the nearest subject ("the teachers" — plural).',
-  },
-  {
-    id: 'q2',
-    topic: 'Correlative Conjunctions',
-    question: 'Hardly had the examination begun _____ the bell rang for the first interval.',
-    options: ['than', 'then', 'when', 'so'],
-    answerIndex: 2,
-    explanation: '"Hardly / Scarcely" is always paired with "when", never "than".',
-  },
-  {
-    id: 'q3',
-    topic: 'Fixed Prepositions',
-    question: 'He decided to abstain _____ all distractions during the final month of preparation.',
-    options: ['of', 'with', 'from', 'by'],
-    answerIndex: 2,
-    explanation: 'The correct fixed collocation is "abstain from" something.',
-  },
-  {
-    id: 'q4',
-    topic: 'Vocabulary in Context',
-    question: 'Choose the closest synonym of "LUCID":',
-    options: ['obscure', 'clear', 'harsh', 'brief'],
-    answerIndex: 1,
-    explanation: 'From the Latin root "luc-" (light), "lucid" means expressed clearly and easy to understand.',
-  },
-];
-
 export const ACHIEVEMENT_HIGHLIGHTS = [
   {
     year: '2026',

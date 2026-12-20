@@ -50,7 +50,7 @@ const EMPTY_FORM = {
   description: '',
   linkedToCourse: false,
   courseId: '',
-  isFree: true,
+  isFree: false,
   feeLabel: '',
   previewPages: '',
   isPublished: true,
@@ -320,7 +320,7 @@ export default function AdminStudyMaterialsTab({
           />
 
           {form.linkedToCourse && (
-            <div className="rounded-xl border border-gold/35 bg-parchment/50 p-4 space-y-2 animate-fade-in">
+            <div className="relative z-30 rounded-xl border border-gold/35 bg-parchment/50 p-4 space-y-2">
               <label className="block text-xs font-semibold text-navy">
                 Select Related Course *
               </label>
@@ -358,7 +358,7 @@ export default function AdminStudyMaterialsTab({
           />
 
           {!form.isFree && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 animate-fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Fee Label (Display Only)

@@ -432,10 +432,10 @@ export default function HomePage() {
                 <ArrowRight className="h-4 w-4 text-gold-light" />
               </Link>
               <Link
-                to="/resources"
+                to="/courses#study-materials"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-gold transition-colors"
               >
-                <span>Practice MCQs</span>
+                <span>Study Materials</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -568,7 +568,7 @@ export default function HomePage() {
 
               <div className="pt-3 flex flex-wrap gap-3">
                 <Link
-                  to="/competitive-edge"
+                  to="/programmes#competitive-edge"
                   className="inline-flex items-center gap-2 rounded-lg bg-gold px-5 py-3 text-sm font-semibold text-white hover:bg-[#996f22] transition-colors"
                 >
                   <span>Explore Competitive Wing</span>
@@ -602,7 +602,7 @@ export default function HomePage() {
                 Literature, and competitive mock examinations at our Medinipur centre.
               </p>
               <Link
-                to="/results"
+                to="/mock-tests#achievements"
                 className="inline-flex items-center gap-1.5 pt-2 text-sm font-semibold text-navy hover:text-gold transition-colors"
               >
                 <span>View Results &amp; Mock Toppers</span>

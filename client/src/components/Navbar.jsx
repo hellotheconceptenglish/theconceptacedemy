@@ -1,73 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, Menu, X, User, ShieldCheck } from 'lucide-react';
+import { Menu, X, User, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const ACADEMICS_LINKS = [
-  { to: '/study-materials', label: 'Study Materials' },
-  { to: '/programmes', label: 'Academic Programmes' },
-  { to: '/competitive-edge', label: 'Competitive Edge' },
-  { to: '/resources', label: 'Learning Resources' },
+const NAV_LINKS = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/about', label: 'About' },
+  { to: '/courses', label: 'Courses' },
+  { to: '/programmes', label: 'Academics' },
+  { to: '/mock-tests', label: 'Tests & Results' },
+  { to: '/announcements', label: 'Announcements' },
+  { to: '/admissions', label: 'Admissions' },
+  { to: '/contact', label: 'Contact' },
 ];
-
-const ASSESSMENTS_LINKS = [
-  { to: '/mock-tests', label: 'Weekly Mock Tests' },
-  { to: '/results', label: 'Results & Achievements' },
-];
-
-function DropdownGroup({ label, items }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  const location = useLocation();
-  const active = items.some((item) => location.pathname === item.to);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    function handleOutside(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1 px-2 xl:px-2.5 py-2 text-sm font-medium whitespace-nowrap rounded-md transition-colors ${
-          active ? 'text-navy bg-parchment' : 'text-slate-700 hover:text-navy hover:bg-parchment/70'
-        }`}
-        aria-expanded={open}
-      >
-        <span>{label}</span>
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="absolute left-0 top-full mt-1 w-56 rounded-lg border border-line bg-white py-1.5 shadow-lg z-40">
-          {items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `block px-4 py-2 text-sm transition-colors ${
-                  isActive
-                    ? 'bg-parchment font-semibold text-navy'
-                    : 'text-slate-700 hover:bg-parchment/60 hover:text-navy'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -106,26 +51,11 @@ export default function Navbar() {
 
           {/* Desktop Links */}
           <div className="hidden lg:flex items-center gap-0.5 xl:gap-1">
-            <NavLink to="/" end className={navClass}>
-              Home
-            </NavLink>
-            <NavLink to="/about" className={navClass}>
-              About
-            </NavLink>
-            <NavLink to="/courses" className={navClass}>
-              Courses
-            </NavLink>
-            <DropdownGroup label="Academics" items={ACADEMICS_LINKS} />
-            <DropdownGroup label="Tests & Results" items={ASSESSMENTS_LINKS} />
-            <NavLink to="/announcements" className={navClass}>
-              Announcements
-            </NavLink>
-            <NavLink to="/admissions" className={navClass}>
-              Admissions
-            </NavLink>
-            <NavLink to="/contact" className={navClass}>
-              Contact
-            </NavLink>
+            {NAV_LINKS.map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
+                {item.label}
+              </NavLink>
+            ))}
           </div>
 
           {/* Right Action */}
@@ -133,7 +63,7 @@ export default function Navbar() {
             {user?.role === 'admin' ? (
               <Link
                 to="/admin"
-                className="inline-flex items-center gap-1.5 rounded-md bg-navy px-4 py-2 text-xs font-semibold text-white hover:bg-navy-soft transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-md bg-navy px-4 py-2 text-xs font-semibold text-white hover:bg-navy-soft transition-colors whitespace-nowrap"
               >
                 <ShieldCheck className="h-4 w-4 text-gold-light" />
                 <span>Admin Panel</span>
@@ -141,7 +71,7 @@ export default function Navbar() {
             ) : user ? (
               <Link
                 to="/student"
-                className="inline-flex items-center gap-1.5 rounded-md bg-navy px-4 py-2 text-xs font-semibold text-white hover:bg-navy-soft transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-md bg-navy px-4 py-2 text-xs font-semibold text-white hover:bg-navy-soft transition-colors whitespace-nowrap"
               >
                 <User className="h-4 w-4 text-gold-light" />
                 <span>Dashboard</span>
@@ -149,7 +79,7 @@ export default function Navbar() {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 rounded-md bg-navy px-4 py-2 text-xs font-semibold text-white hover:bg-navy-soft transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-md bg-navy px-4 py-2 text-xs font-semibold text-white hover:bg-navy-soft transition-colors whitespace-nowrap"
               >
                 <User className="h-3.5 w-3.5 text-gold-light" />
                 <span>Student Login</span>
@@ -175,13 +105,9 @@ export default function Navbar() {
             {[
               { to: '/', label: 'Home' },
               { to: '/about', label: 'About Us' },
-              { to: '/courses', label: 'Courses & Books' },
-              { to: '/study-materials', label: 'Study Materials' },
-              { to: '/programmes', label: 'Academic Programmes' },
-              { to: '/competitive-edge', label: 'Competitive Edge' },
-              { to: '/mock-tests', label: 'Weekly Mock Tests' },
-              { to: '/resources', label: 'Learning Resources' },
-              { to: '/results', label: 'Results & Achievements' },
+              { to: '/courses', label: 'Courses & Study Materials' },
+              { to: '/programmes', label: 'Academics & Competitive' },
+              { to: '/mock-tests', label: 'Tests & Results' },
               { to: '/announcements', label: 'Announcements' },
               { to: '/admissions', label: 'Admissions' },
               { to: '/contact', label: 'Contact Us' },

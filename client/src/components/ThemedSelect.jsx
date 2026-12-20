@@ -80,7 +80,7 @@ export default function ThemedSelect({
     : 'absolute left-0 right-0 top-full mt-2 z-50 overflow-hidden rounded-xl border border-gold/45 bg-white shadow-xl shadow-navy/10 animate-fade-in';
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className={`relative ${open ? 'z-[60]' : ''}`}>
       <button
         type="button"
         disabled={disabled}

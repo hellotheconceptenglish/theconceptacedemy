@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Eye, Unlock, Calendar } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Award, BookOpen, Calendar, CheckCircle2, ClipboardCheck, Eye, Layers, Unlock } from 'lucide-react';
 import Seo from '../components/Seo.jsx';
 import PageHero from '../components/PageHero.jsx';
 import CourseBookCover from '../components/CourseBookCover.jsx';
@@ -7,7 +8,7 @@ import IncludedMaterialsList from '../components/IncludedMaterialsList.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import PdfReaderModal from '../components/PdfReaderModal.jsx';
 import { CardSkeletonGrid } from '../components/Skeletons.jsx';
-import { ACADEMIC_PROGRAMMES } from '../config/site.js';
+import { ACADEMIC_PROGRAMMES, COMPETITIVE_EXAMS, SITE } from '../config/site.js';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -15,6 +16,7 @@ const FILTERS = ['All', 'ICSE', 'ISC', 'CBSE', 'West Bengal Board', 'Specialised
 
 export default function ProgrammesPage() {
   const { user } = useAuth();
+  const location = useLocation();
   const [selectedBoard, setSelectedBoard] = useState('All');
   const [pdfCourses, setPdfCourses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +28,13 @@ export default function ProgrammesPage() {
       .catch(() => setPdfCourses([]))
       .finally(() => setLoading(false));
   }, [user]);
+
+  useEffect(() => {
+    if (location.hash === '#competitive-edge') {
+      const el = document.getElementById('competitive-edge');
+      if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    }
+  }, [location.hash]);
 
   const filteredProgrammes = useMemo(() => {
     if (selectedBoard === 'All') return ACADEMIC_PROGRAMMES;
@@ -40,18 +49,33 @@ export default function ProgrammesPage() {
   return (
     <>
       <Seo
-        title="Academic Programmes"
-        description="All ten structured English Language & Literature programmes at THE CONCEPT — organised by ICSE, ISC, CBSE, West Bengal Board, Grammar, and Competitive Edge."
+        title="Academics & Competitive Edge"
+        description="All ten structured English Language & Literature programmes plus THE CONCEPT – COMPETITIVE EDGE for SSC, WBCS, Banking, Railways, and Defence."
       />
       <PageHero
-        breadcrumb="Academic Programmes"
-        eyebrow="All Ten Structured Courses"
-        title="Programmes Organised by Board & Level"
-        description="Explore our complete ten-course academic structure across school boards, specialised grammar, and competitive examinations — plus published PDF study editions with free page previews."
+        breadcrumb="Academics"
+        eyebrow="School Boards & Competitive Wing"
+        title="Academic Programmes & Competitive Edge"
+        description="Explore our complete ten-course academic structure across ICSE, ISC, CBSE, West Bengal Board, and specialised grammar — plus our dedicated competitive examination wing."
         image="/images/books-showcase.jpg"
-      />
+      >
+        <a
+          href="#programmes-list"
+          className="inline-flex items-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-white hover:bg-gold-bright hover:text-navy-deep transition-colors"
+        >
+          <BookOpen className="h-4 w-4" />
+          <span>10 Programmes</span>
+        </a>
+        <a
+          href="#competitive-edge"
+          className="inline-flex items-center gap-2 rounded-lg border border-gold-light/45 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+        >
+          <Award className="h-4 w-4 text-gold-light" />
+          <span>Competitive Edge</span>
+        </a>
+      </PageHero>
 
-      <section className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-10 sm:py-12 space-y-10 sm:space-y-12">
+      <section id="programmes-list" className="scroll-mt-24 w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-10 sm:py-12 space-y-10 sm:space-y-12">
         {/* Filter Pills */}
         <div className="flex flex-wrap gap-2">
           {FILTERS.map((board) => (
@@ -202,6 +226,122 @@ export default function ProgrammesPage() {
               ))}
             </div>
           )}
+        </div>
+
+        {/* Dedicated Competitive Edge Wing (Merged) */}
+        <div
+          id="competitive-edge"
+          className="scroll-mt-24 border-t border-line pt-12 space-y-10"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">
+                Dedicated Competitive Wing
+              </p>
+              <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-navy">
+                {SITE.competitiveBrand}
+              </h2>
+              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                Focused English preparation for competitive examinations — built on grammatical
+                accuracy, rapid reading comprehension, root-based vocabulary, and weekly performance
+                analysis.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <WhatsAppButton
+                size="sm"
+                label="Enquire for Competitive Batch"
+                message="Hello Sir/Ma'am, I would like details about THE CONCEPT – COMPETITIVE EDGE batch timings and fees."
+                className="rounded-lg"
+              />
+              <Link
+                to="/mock-tests"
+                className="inline-flex items-center rounded-lg border border-navy px-4 py-2 text-xs font-semibold text-navy hover:bg-navy hover:text-white transition-colors"
+              >
+                Tests &amp; Results
+              </Link>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-display text-xl font-bold text-navy mb-5">
+              Examinations Covered
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {COMPETITIVE_EXAMS.map((exam) => (
+                <div
+                  key={exam.name}
+                  className="rounded-xl border border-line bg-white p-5 hover:border-gold/70 transition-colors card-lift"
+                >
+                  <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-md bg-parchment text-navy">
+                    <Award className="h-4 w-4 text-gold" />
+                  </div>
+                  <h4 className="font-display text-base font-bold text-navy">{exam.name}</h4>
+                  <p className="mt-2 text-sm text-slate-600 leading-relaxed">{exam.detail}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-5 overflow-hidden rounded-2xl border border-line shadow-lg">
+              <img
+                src="/images/competitive-prep.jpg"
+                alt="Aspirant preparing for competitive English exams"
+                loading="lazy"
+                className="h-72 w-full object-cover object-[50%_20%]"
+              />
+            </div>
+            <div className="lg:col-span-7 rounded-2xl border border-line bg-parchment p-6 sm:p-8 space-y-5">
+              <div>
+                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gold mb-2">
+                  <Layers className="h-4 w-4" />
+                  <span>Subject Coverage</span>
+                </div>
+                <h3 className="font-display text-2xl font-bold text-navy">
+                  Core Pillars of Competitive English
+                </h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  Rather than chasing shortcuts that fail under exam twists, our curriculum builds
+                  reliable accuracy across every objective and descriptive section.
+                </p>
+              </div>
+              <ul className="space-y-2.5 text-sm text-slate-700">
+                {[
+                  'Error Spotting, Sentence Improvement & Concord Logic',
+                  'Reading Comprehension, Cloze Tests & Para-Jumbles',
+                  'Root-Word Vocabulary, Idioms, Phrasal Verbs & Synonyms',
+                  'Descriptive Precis, Editorial Essays & Formal Letters',
+                  'Timed Sunday Mock Tests with Official Answer Sheets',
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-wa shrink-0 mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-gold/30 bg-white p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <ClipboardCheck className="h-6 w-6 text-gold shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-display text-lg font-bold text-navy">
+                  Try Free Sample Pages Before Enrolling
+                </h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  Preview our published Competitive Edge books and study materials anytime.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/courses#study-materials"
+              className="rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-soft transition-colors"
+            >
+              Browse Courses &amp; Materials
+            </Link>
+          </div>
         </div>
       </section>
 
