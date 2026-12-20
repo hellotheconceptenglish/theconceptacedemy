@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, Menu, X, User, ShieldCheck } from 'lucide-react';
-import { SITE } from '../config/site.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const ACADEMICS_LINKS = [
+  { to: '/study-materials', label: 'Study Materials' },
   { to: '/programmes', label: 'Academic Programmes' },
   { to: '/competitive-edge', label: 'Competitive Edge' },
   { to: '/resources', label: 'Learning Resources' },
@@ -85,47 +85,21 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur-sm">
-      {/* Promotional Admission Top Bar */}
-      <div className="bg-navy-deep text-slate-200 text-[10.5px] sm:text-[11px] py-1.5 px-4 sm:px-8 lg:px-12 xl:px-16 border-b border-gold/25">
-        <div className="w-full flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex shrink-0 items-center rounded bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
-              Open
-            </span>
-            <span className="sm:hidden truncate font-medium text-gold-light">
-              Session 2026–27
-            </span>
-            <span className="hidden sm:inline italic tracking-wide text-gold-light truncate">
-              {SITE.sessionLabel} &bull; {SITE.motto}
-            </span>
-          </div>
-          <div className="flex items-center gap-4 shrink-0">
-            <span className="hidden md:inline text-slate-300">{SITE.location}</span>
-            <a
-              href={`tel:${SITE.phoneDisplay.replace(/\s+/g, '')}`}
-              className="font-semibold text-white hover:text-gold-light transition-colors whitespace-nowrap"
-            >
-              {SITE.phoneDisplay}
-            </a>
-          </div>
-        </div>
-      </div>
-
       {/* Main Nav */}
-      <nav aria-label="Main navigation" className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
-        <div className="flex h-16 items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0">
+      <nav aria-label="Main navigation" className="w-full px-4 sm:px-8 lg:px-10 xl:px-16">
+        <div className="flex h-[70px] items-center justify-between gap-3 xl:gap-4">
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0 group">
             <img
               src="/images/the-concept-logo.jpg"
-              alt="THE CONCEPT Academy logo"
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-gold/65 shadow-sm bg-navy-deep"
+              alt="The Concept — English Language & Literature Academy logo"
+              className="h-11 w-11 sm:h-12 sm:w-12 rounded-full object-cover ring-2 ring-gold/70 shadow-sm bg-navy-deep shrink-0 transition-transform duration-200 group-hover:scale-[1.03]"
             />
-            <div className="leading-tight">
-              <span className="block font-display text-base font-bold tracking-wide text-navy">
-                {SITE.name}
+            <div className="flex flex-col leading-none">
+              <span className="font-logo text-[28px] sm:text-[32px] leading-[0.88] text-navy tracking-[0.01em] whitespace-nowrap">
+                The Concept
               </span>
-              <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                English Academy
+              <span className="mt-1 font-display text-[9px] sm:text-[10px] font-normal tracking-[0.01em] xl:tracking-[0.02em] text-navy/80 whitespace-nowrap">
+                English Language &amp; Literature Academy
               </span>
             </div>
           </Link>
@@ -202,6 +176,7 @@ export default function Navbar() {
               { to: '/', label: 'Home' },
               { to: '/about', label: 'About Us' },
               { to: '/courses', label: 'Courses & Books' },
+              { to: '/study-materials', label: 'Study Materials' },
               { to: '/programmes', label: 'Academic Programmes' },
               { to: '/competitive-edge', label: 'Competitive Edge' },
               { to: '/mock-tests', label: 'Weekly Mock Tests' },

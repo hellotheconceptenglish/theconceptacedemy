@@ -9,6 +9,7 @@ import HomePage from './pages/HomePage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import ProgrammesPage from './pages/ProgrammesPage.jsx';
 import CoursesPage from './pages/CoursesPage.jsx';
+import StudyMaterialsPage from './pages/StudyMaterialsPage.jsx';
 import CompetitiveEdgePage from './pages/CompetitiveEdgePage.jsx';
 import MockTestsPage from './pages/MockTestsPage.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
@@ -34,6 +35,7 @@ export default function App() {
               <Route path="/about" element={<AboutPage />} />
               <Route path="/programmes" element={<ProgrammesPage />} />
               <Route path="/courses" element={<CoursesPage />} />
+              <Route path="/study-materials" element={<StudyMaterialsPage />} />
               <Route path="/competitive-edge" element={<CompetitiveEdgePage />} />
               <Route path="/mock-tests" element={<MockTestsPage />} />
               <Route path="/resources" element={<ResourcesPage />} />

@@ -12,6 +12,7 @@ import authRoutes from './routes/route.auth.js';
 import announcementRoutes from './routes/route.announcement.js';
 import courseRoutes from './routes/route.course.js';
 import testRoutes from './routes/route.test.js';
+import studyMaterialRoutes from './routes/route.studyMaterial.js';
 import { isGDriveConfigured } from './utils/util.storage.js';
 import { isGmailApiConfigured, isSmtpConfigured } from './utils/util.mailer.js';
 
@@ -67,6 +68,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/tests', testRoutes);
+app.use('/api/materials', studyMaterialRoutes);
 
 // Multer & global API error handler
 app.use((err, _req, res, _next) => {

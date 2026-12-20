@@ -9,6 +9,7 @@ import {
   Eye,
   FileText,
   KeyRound,
+  Layers,
   Pin,
   Plus,
   Search,
@@ -24,6 +25,8 @@ import Seo from '../components/Seo.jsx';
 import DashboardShell from '../components/DashboardShell.jsx';
 import CourseBookCover from '../components/CourseBookCover.jsx';
 import PdfReaderModal from '../components/PdfReaderModal.jsx';
+import ThemedSelect from '../components/ThemedSelect.jsx';
+import AdminStudyMaterialsTab from '../components/AdminStudyMaterialsTab.jsx';
 import { ListSkeleton, TableSkeleton } from '../components/Skeletons.jsx';
 import { apiRequest, formatBytes, formatDate } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -82,8 +85,8 @@ export default function AdminDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  // Strictly 3 Admin Features
-  const [activeTab, setActiveTab] = useState('announcements'); // 'announcements' | 'courses' | 'tests'
+  // Admin Modules (Announcements, Courses, Study Materials, Tests)
+  const [activeTab, setActiveTab] = useState('announcements'); // 'announcements' | 'courses' | 'materials' | 'tests'
   const [toast, setToast] = useState(null);
   const [readerState, setReaderState] = useState(null);
 
@@ -118,13 +121,18 @@ export default function AdminDashboard() {
     board: 'ICSE',
     level: '',
     description: '',
-    feeLabel: '₹499',
-    previewPages: 3,
+    feeLabel: '',
+    previewPages: '',
     isPublished: true,
   });
   const [courseBusy, setCourseBusy] = useState(false);
-  const [grantForm, setGrantForm] = useState({ email: '', courseId: '', note: '' });
+  const [grantForm, setGrantForm] = useState({ email: '', target: '', note: '' });
   const [grantBusy, setGrantBusy] = useState(false);
+
+  // --- Feature 2b: Study Materials ---
+  const [materials, setMaterials] = useState([]);
+  const [materialGrants, setMaterialGrants] = useState([]);
+  const [materialsLoading, setMaterialsLoading] = useState(true);
 
   // --- Feature 3: Test Distribution ---
   const [tests, setTests] = useState([]);
@@ -171,7 +179,7 @@ export default function AdminDashboard() {
         setCourses(list);
         setEnrollments(eData.enrollments || []);
         setGrantForm((prev) =>
-          !prev.courseId && list.length > 0 ? { ...prev, courseId: list[0]._id } : prev
+          !prev.target && list.length > 0 ? { ...prev, target: `course:${list[0]._id}` } : prev
         );
       } catch (err) {
         showToast(err.message, 'error');
@@ -181,6 +189,22 @@ export default function AdminDashboard() {
     },
     [showToast]
   );
+
+  const loadMaterialsAndGrants = useCallback(async () => {
+    setMaterialsLoading(true);
+    try {
+      const [mData, gData] = await Promise.all([
+        apiRequest('/materials/admin/all'),
+        apiRequest('/materials/admin/grants'),
+      ]);
+      setMaterials(mData.materials || []);
+      setMaterialGrants(gData.grants || []);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setMaterialsLoading(false);
+    }
+  }, [showToast]);
 
   const loadTests = useCallback(async () => {
     setTestsLoading(true);
@@ -197,8 +221,9 @@ export default function AdminDashboard() {
   useEffect(() => {
     loadAnnouncements();
     loadCoursesAndGrants();
+    loadMaterialsAndGrants();
     loadTests();
-  }, [loadAnnouncements, loadCoursesAndGrants, loadTests]);
+  }, [loadAnnouncements, loadCoursesAndGrants, loadMaterialsAndGrants, loadTests]);
 
   async function handleLogout() {
     await logout();
@@ -316,8 +341,8 @@ export default function AdminDashboard() {
         board: 'ICSE',
         level: '',
         description: '',
-        feeLabel: '₹499',
-        previewPages: 3,
+        feeLabel: '',
+        previewPages: '',
         isPublished: true,
       });
       loadCoursesAndGrants(courseSearch);
@@ -337,7 +362,7 @@ export default function AdminDashboard() {
       level: c.level || '',
       description: c.description || '',
       feeLabel: c.feeLabel || '',
-      previewPages: c.previewPages || 3,
+      previewPages: c.previewPages ?? '',
       isPublished: c.isPublished !== false,
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -354,22 +379,66 @@ export default function AdminDashboard() {
       await apiRequest(`/courses/${id}`, { method: 'DELETE' });
       showToast('Course deleted.');
       loadCoursesAndGrants(courseSearch);
+      loadMaterialsAndGrants();
     } catch (err) {
       showToast(err.message, 'error');
     }
   }
 
+  const boardSelectOptions = useMemo(
+    () => COURSE_BOARDS.map((b) => ({ value: b, label: b })),
+    []
+  );
+
+  const grantSelectOptions = useMemo(() => {
+    const courseOpts = courses.map((c) => ({
+      value: `course:${c._id}`,
+      label: c.title,
+      sub: `Course Book • ${c.board}`,
+      badge: c.feeLabel || 'Course',
+      badgeTone: 'course',
+    }));
+    const materialOpts = materials
+      .filter((m) => !m.isFree)
+      .map((m) => ({
+        value: `material:${m._id}`,
+        label: m.title,
+        sub:
+          m.linkedToCourse && m.course?.title
+            ? `Study Material • Linked: ${m.course.title}`
+            : `Study Material • Standalone`,
+        badge: m.feeLabel || 'Paid',
+        badgeTone: 'material',
+      }));
+    return [...courseOpts, ...materialOpts];
+  }, [courses, materials]);
+
   async function submitGrantAccess(e) {
     e.preventDefault();
+    if (!grantForm.target) {
+      showToast('Please select a course or paid study material.', 'error');
+      return;
+    }
     setGrantBusy(true);
     try {
-      const data = await apiRequest('/courses/admin/enrollments', {
-        method: 'POST',
-        body: grantForm,
-      });
-      showToast(data.message || 'Access granted.');
-      setGrantForm((prev) => ({ ...prev, email: '', note: '' }));
-      loadCoursesAndGrants(courseSearch);
+      const [kind, id] = grantForm.target.split(':');
+      if (kind === 'material') {
+        const data = await apiRequest('/materials/admin/grants', {
+          method: 'POST',
+          body: { email: grantForm.email, materialId: id, note: grantForm.note },
+        });
+        showToast(data.message || 'Study material access granted.');
+        setGrantForm((prev) => ({ ...prev, email: '', note: '' }));
+        loadMaterialsAndGrants();
+      } else {
+        const data = await apiRequest('/courses/admin/enrollments', {
+          method: 'POST',
+          body: { email: grantForm.email, courseId: id, note: grantForm.note },
+        });
+        showToast(data.message || 'Access granted.');
+        setGrantForm((prev) => ({ ...prev, email: '', note: '' }));
+        loadCoursesAndGrants(courseSearch);
+      }
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -558,6 +627,13 @@ export default function AdminDashboard() {
       description: 'PDFs & email access',
     },
     {
+      id: 'materials',
+      label: 'Study Materials',
+      icon: Layers,
+      badge: materials.length,
+      description: 'Free & paid PDFs',
+    },
+    {
       id: 'tests',
       label: 'Test Distribution',
       icon: ClipboardCheck,
@@ -573,10 +649,14 @@ export default function AdminDashboard() {
     },
     courses: {
       title: '2. Course Distribution',
-      subtitle: 'Publish protected view-only PDF books and manually grant student email access',
+      subtitle: 'Publish clean PDF course books and manually grant student email access',
+    },
+    materials: {
+      title: '3. Study Materials',
+      subtitle: 'Upload standalone or course-linked study materials (free or paid)',
     },
     tests: {
-      title: '3. Test Distribution',
+      title: '4. Test Distribution',
       subtitle: 'Upload question papers, answer sheets, and publish weekly student marks',
     },
   }[activeTab];
@@ -598,7 +678,7 @@ export default function AdminDashboard() {
         onLogout={handleLogout}
       >
         {/* Top Executive KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-7">
           {[
             {
               label: 'Live Announcements',
@@ -615,8 +695,15 @@ export default function AdminDashboard() {
               onClick: () => setActiveTab('courses'),
             },
             {
+              label: 'Study Materials',
+              value: materials.length,
+              icon: Layers,
+              tone: 'bg-amber-50 text-gold',
+              onClick: () => setActiveTab('materials'),
+            },
+            {
               label: 'Access Grants',
-              value: enrollments.length,
+              value: enrollments.length + materialGrants.length,
               icon: Users,
               tone: 'bg-emerald-50 text-emerald-wa',
               onClick: () => setActiveTab('courses'),
@@ -874,8 +961,8 @@ export default function AdminDashboard() {
                           board: 'ICSE',
                           level: '',
                           description: '',
-                          feeLabel: '₹499',
-                          previewPages: 3,
+                          feeLabel: '',
+                          previewPages: '',
                           isPublished: true,
                         });
                       }}
@@ -905,17 +992,13 @@ export default function AdminDashboard() {
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Board / Category
                     </label>
-                    <select
+                    <ThemedSelect
                       value={courseForm.board}
-                      onChange={(e) => setCourseForm({ ...courseForm, board: e.target.value })}
-                      className="w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm focus:border-navy focus:bg-white focus:outline-none"
-                    >
-                      {COURSE_BOARDS.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setCourseForm({ ...courseForm, board: val })}
+                      options={boardSelectOptions}
+                      placeholder="Select board..."
+                      variant="light"
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -954,8 +1037,9 @@ export default function AdminDashboard() {
                       max={50}
                       value={courseForm.previewPages}
                       onChange={(e) =>
-                        setCourseForm({ ...courseForm, previewPages: Number(e.target.value) })
+                        setCourseForm({ ...courseForm, previewPages: e.target.value })
                       }
+                      placeholder="e.g., 3"
                       className="w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm focus:border-navy focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -1065,21 +1149,19 @@ export default function AdminDashboard() {
 
                 <div>
                   <label className="block text-xs font-semibold text-gold-light mb-1">
-                    Select Published Book *
+                    Select Published Book or Paid Study Material *
                   </label>
-                  <select
-                    required
-                    value={grantForm.courseId}
-                    onChange={(e) => setGrantForm({ ...grantForm, courseId: e.target.value })}
-                    className="w-full rounded-xl border border-white/20 bg-navy-deep px-3.5 py-2.5 text-sm text-white focus:border-gold-light focus:outline-none"
-                  >
-                    {courses.length === 0 && <option value="">No courses published yet</option>}
-                    {courses.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.title} ({c.board} • {c.feeLabel})
-                      </option>
-                    ))}
-                  </select>
+                  <ThemedSelect
+                    value={grantForm.target}
+                    onChange={(val) => setGrantForm({ ...grantForm, target: val })}
+                    options={grantSelectOptions}
+                    placeholder="Choose a book or paid material..."
+                    variant="dark"
+                    searchable
+                    searchPlaceholder="Search books or paid materials..."
+                    emptyText="No courses or paid study materials yet."
+                    icon={BookOpen}
+                  />
                 </div>
 
                 <div>
@@ -1280,7 +1362,20 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ==================== 3. TEST DISTRIBUTION ==================== */}
+        {/* ==================== 3. STUDY MATERIALS ==================== */}
+        {activeTab === 'materials' && (
+          <AdminStudyMaterialsTab
+            courses={courses}
+            materials={materials}
+            grants={materialGrants}
+            loading={materialsLoading}
+            onReload={loadMaterialsAndGrants}
+            onOpenReader={setReaderState}
+            showToast={showToast}
+          />
+        )}
+
+        {/* ==================== 4. TEST DISTRIBUTION ==================== */}
         {activeTab === 'tests' && (
           <div className="space-y-8 animate-fade-in">
             <form

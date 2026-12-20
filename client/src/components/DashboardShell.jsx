@@ -70,7 +70,7 @@ export default function DashboardShell({
       <div className="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
         <div>
           <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-            {isAdmin ? 'Core Modules (3)' : 'Navigation'}
+            {isAdmin ? 'Core Modules' : 'Navigation'}
           </p>
           <nav className="space-y-1">
             {navItems.map(({ id, label, icon: Icon, badge, description }) => {

@@ -3,6 +3,7 @@
 @theme {
   --font-serif: "Libre Baskerville", Georgia, Cambria, "Times New Roman", serif;
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-logo: "Allura", "Brush Script MT", cursive;
   --color-navy: #50090E;
   --color-navy-deep: #240305;
   --color-navy-soft: #6F1218;

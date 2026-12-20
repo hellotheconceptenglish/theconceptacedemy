@@ -10,8 +10,9 @@ export const STORAGE_ROOT = path.resolve(__dirname, '..', 'storage');
 export const COURSES_DIR = path.join(STORAGE_ROOT, 'courses');
 export const PREVIEWS_DIR = path.join(STORAGE_ROOT, 'previews');
 export const TESTS_DIR = path.join(STORAGE_ROOT, 'tests');
+export const MATERIALS_DIR = path.join(STORAGE_ROOT, 'materials');
 
-for (const dir of [COURSES_DIR, PREVIEWS_DIR, TESTS_DIR]) {
+for (const dir of [COURSES_DIR, PREVIEWS_DIR, TESTS_DIR, MATERIALS_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 

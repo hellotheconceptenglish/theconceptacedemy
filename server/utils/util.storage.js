@@ -1,5 +1,11 @@
 import fs from 'fs';
-import { COURSES_DIR, TESTS_DIR, deleteFileQuietly, resolveSafeStoragePath } from './util.pdf.js';
+import {
+  COURSES_DIR,
+  MATERIALS_DIR,
+  TESTS_DIR,
+  deleteFileQuietly,
+  resolveSafeStoragePath,
+} from './util.pdf.js';
 
 const GDRIVE_PREFIX = 'gdrive:';
 
@@ -23,7 +29,9 @@ export function extractGDriveFileId(ref) {
 }
 
 function getLocalDir(bucket) {
-  return bucket === 'tests' ? TESTS_DIR : COURSES_DIR;
+  if (bucket === 'tests') return TESTS_DIR;
+  if (bucket === 'materials') return MATERIALS_DIR;
+  return COURSES_DIR;
 }
 
 function getGDriveFolderId(bucket) {

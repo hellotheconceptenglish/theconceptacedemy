@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import Seo from '../components/Seo.jsx';
 import CourseBookCover from '../components/CourseBookCover.jsx';
+import IncludedMaterialsList from '../components/IncludedMaterialsList.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import PdfReaderModal from '../components/PdfReaderModal.jsx';
 import { CardSkeletonGrid } from '../components/Skeletons.jsx';
@@ -175,6 +176,8 @@ function CourseCard({ course, user, viewMode, onOpenReader }) {
             {course.description ||
               'Structured academy edition with curated explanations, solved examples, and exam-oriented practice.'}
           </p>
+
+          <IncludedMaterialsList materials={course.studyMaterials} compact />
         </div>
 
         <div className="mt-5 pt-4 border-t border-line flex flex-wrap gap-2">
@@ -528,6 +531,8 @@ export default function CoursesPage() {
                   <p className="text-sm leading-relaxed text-slate-600 max-w-2xl">
                     {featuredCourse.description}
                   </p>
+
+                  <IncludedMaterialsList materials={featuredCourse.studyMaterials} />
 
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 pt-1">
                     <span className="font-medium text-navy">

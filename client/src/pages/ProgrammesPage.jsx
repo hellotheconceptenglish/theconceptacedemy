@@ -3,6 +3,7 @@ import { BookOpen, Eye, Unlock, Calendar } from 'lucide-react';
 import Seo from '../components/Seo.jsx';
 import PageHero from '../components/PageHero.jsx';
 import CourseBookCover from '../components/CourseBookCover.jsx';
+import IncludedMaterialsList from '../components/IncludedMaterialsList.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import PdfReaderModal from '../components/PdfReaderModal.jsx';
 import { CardSkeletonGrid } from '../components/Skeletons.jsx';
@@ -154,6 +155,7 @@ export default function ProgrammesPage() {
                   <p className="mt-2 text-xs sm:text-sm text-slate-600 line-clamp-3 flex-1">
                     {course.description}
                   </p>
+                  <IncludedMaterialsList materials={course.studyMaterials} compact />
                   <div className="mt-4 pt-4 border-t border-line flex flex-wrap gap-2">
                     {course.hasAccess ? (
                       <button

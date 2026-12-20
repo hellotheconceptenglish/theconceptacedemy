@@ -7,7 +7,9 @@ import {
   ClipboardCheck,
   Eye,
   FileText,
+  Layers,
   LayoutDashboard,
+  Link2,
   Lock,
   MessageCircle,
   Pin,
@@ -21,6 +23,7 @@ import {
 import Seo from '../components/Seo.jsx';
 import DashboardShell from '../components/DashboardShell.jsx';
 import CourseBookCover from '../components/CourseBookCover.jsx';
+import IncludedMaterialsList from '../components/IncludedMaterialsList.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import PdfReaderModal from '../components/PdfReaderModal.jsx';
 import { CardSkeletonGrid, ListSkeleton } from '../components/Skeletons.jsx';
@@ -32,8 +35,9 @@ export default function StudentDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState('overview'); // 'overview' | 'courses' | 'tests' | 'announcements' | 'profile'
+  const [tab, setTab] = useState('overview'); // 'overview' | 'courses' | 'materials' | 'tests' | 'announcements' | 'profile'
   const [courses, setCourses] = useState([]);
+  const [materials, setMaterials] = useState([]);
   const [tests, setTests] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -46,12 +50,14 @@ export default function StudentDashboard() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [cData, tData, aData] = await Promise.all([
+      const [cData, mData, tData, aData] = await Promise.all([
         apiRequest('/courses'),
+        apiRequest('/materials'),
         apiRequest('/tests'),
         apiRequest('/announcements?limit=50'),
       ]);
       setCourses(cData.courses || []);
+      setMaterials(mData.materials || []);
       setTests(tData.tests || []);
       setAnnouncements(aData.announcements || []);
     } catch {
@@ -115,6 +121,13 @@ export default function StudentDashboard() {
       description: `${unlockedCourses.length} unlocked`,
     },
     {
+      id: 'materials',
+      label: 'Study Materials',
+      icon: Layers,
+      badge: materials.length,
+      description: `${materials.filter((m) => m.hasAccess).length} accessible`,
+    },
+    {
       id: 'tests',
       label: 'Mock Tests',
       icon: ClipboardCheck,
@@ -144,6 +157,10 @@ export default function StudentDashboard() {
     courses: {
       title: 'My Library & Course Books',
       subtitle: 'Read unlocked editions or preview sample pages before buying via WhatsApp',
+    },
+    materials: {
+      title: 'Study Materials',
+      subtitle: 'Free and unlocked standalone or course-linked notes and worksheets',
     },
     tests: {
       title: 'Weekly Mock Tests & Performance',
@@ -498,6 +515,7 @@ export default function StudentDashboard() {
                     <p className="mt-2.5 text-xs text-slate-600 line-clamp-2 flex-1">
                       {course.description}
                     </p>
+                    <IncludedMaterialsList materials={course.studyMaterials} compact />
                     <div className="mt-4 pt-3 border-t border-line flex flex-wrap gap-2">
                       {course.hasAccess ? (
                         <button
@@ -542,6 +560,132 @@ export default function StudentDashboard() {
                 Preview-only books show the opening sample pages until unlocked.
               </span>
             </div>
+          </div>
+        )}
+
+        {/* ================= STUDY MATERIALS ================= */}
+        {tab === 'materials' && (
+          <div className="space-y-6 animate-fade-in">
+            {loading ? (
+              <CardSkeletonGrid count={3} />
+            ) : materials.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-line bg-white p-12 text-center">
+                <Layers className="mx-auto h-9 w-9 text-slate-300 mb-3" />
+                <p className="font-display text-base font-bold text-navy">No study materials yet</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Free notes, worksheets, and paid study packs published by the academy will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                {materials.map((m) => (
+                  <article
+                    key={m._id}
+                    className={`flex flex-col rounded-2xl border bg-white p-5 card-lift ${
+                      m.hasAccess ? 'border-emerald-wa/40' : 'border-line'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="rounded-full bg-parchment px-2.5 py-0.5 text-[11px] font-semibold text-navy">
+                        {m.board}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          m.isFree || m.hasAccess
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : 'bg-amber-50 text-gold border border-amber-200'
+                        }`}
+                      >
+                        {m.isFree ? (
+                          <>
+                            <Sparkles className="h-3 w-3" /> Free
+                          </>
+                        ) : m.hasAccess ? (
+                          <>
+                            <Unlock className="h-3 w-3" /> Unlocked
+                          </>
+                        ) : (
+                          m.feeLabel || 'Paid'
+                        )}
+                      </span>
+                    </div>
+
+                    <h3 className="mt-3 font-display text-base font-bold text-navy leading-snug">
+                      {m.title}
+                    </h3>
+                    {m.linkedToCourse && m.course && (
+                      <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-navy/80">
+                        <Link2 className="h-3.5 w-3.5 text-gold shrink-0" />
+                        <span className="truncate">Included in: {m.course.title}</span>
+                      </p>
+                    )}
+                    <p className="mt-2 text-xs text-slate-600 line-clamp-3 flex-1">
+                      {m.description || 'Study material prepared by THE CONCEPT Academy.'}
+                    </p>
+
+                    <div className="mt-4 pt-3 border-t border-line flex flex-wrap gap-2">
+                      {m.isFree || m.hasAccess ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReaderState({
+                              title: m.title,
+                              metaUrl: `/api/materials/${m._id}/view-meta`,
+                              course: {
+                                title: m.title,
+                                board: m.board,
+                                level: m.level,
+                                feeLabel: m.feeLabel,
+                                totalPages: m.totalPages,
+                              },
+                            })
+                          }
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-navy px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-soft transition-colors"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-gold-light" />
+                          <span>Read PDF ({m.totalPages}p)</span>
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReaderState({
+                                title: m.title,
+                                metaUrl: `/api/materials/${m._id}/view-meta`,
+                                course: {
+                                  title: m.title,
+                                  board: m.board,
+                                  level: m.level,
+                                  feeLabel: m.feeLabel,
+                                  totalPages: m.totalPages,
+                                },
+                              })
+                            }
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-navy px-3.5 py-2.5 text-xs font-semibold text-navy hover:bg-navy hover:text-white transition-colors"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Preview ({Math.min(m.previewPages || 2, m.totalPages || 1)}p)</span>
+                          </button>
+                          <WhatsAppButton
+                            size="sm"
+                            label="Buy Now"
+                            course={{
+                              title: `[Study Material] ${m.title}`,
+                              board: m.board,
+                              level: m.level,
+                              feeLabel: m.feeLabel,
+                            }}
+                            student={user}
+                            className="flex-1 rounded-lg"
+                          />
+                        </>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

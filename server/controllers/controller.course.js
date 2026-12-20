@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { Course, COURSE_BOARDS } from '../models/model.course.js';
 import { Enrollment } from '../models/model.enrollment.js';
+import { StudyMaterial } from '../models/model.studyMaterial.js';
+import { MaterialEnrollment } from '../models/model.materialEnrollment.js';
 import {
   COURSES_DIR,
   clearCoursePreviews,
@@ -59,9 +61,48 @@ export async function listPublishedCourses(req, res) {
       unlockedSet = new Set(enrollments.map((e) => String(e.courseId)));
     }
 
+    const courseIds = courses.map((c) => c._id);
+    const linkedMaterials =
+      courseIds.length > 0
+        ? await StudyMaterial.find({
+            isPublished: true,
+            linkedToCourse: true,
+            courseId: { $in: courseIds },
+          })
+            .select('title board level isFree feeLabel totalPages previewPages courseId')
+            .sort({ createdAt: -1 })
+            .lean()
+        : [];
+
+    let unlockedMaterialSet = new Set();
+    if (req.user?.role === 'admin') {
+      unlockedMaterialSet = new Set(linkedMaterials.map((m) => String(m._id)));
+    } else if (req.user?.email && linkedMaterials.length > 0) {
+      const mGrants = await MaterialEnrollment.find({ email: req.user.email })
+        .select('materialId')
+        .lean();
+      unlockedMaterialSet = new Set(mGrants.map((g) => String(g.materialId)));
+    }
+
+    const materialsByCourse = new Map();
+    for (const m of linkedMaterials) {
+      const key = String(m.courseId);
+      if (!materialsByCourse.has(key)) materialsByCourse.set(key, []);
+      materialsByCourse.get(key).push({
+        _id: m._id,
+        title: m.title,
+        isFree: Boolean(m.isFree),
+        feeLabel: m.isFree ? 'Free' : m.feeLabel || 'Contact for fee',
+        totalPages: m.totalPages || 1,
+        previewPages: m.previewPages || 2,
+        hasAccess: Boolean(m.isFree) || unlockedMaterialSet.has(String(m._id)),
+      });
+    }
+
     const enriched = courses.map((course) => ({
       ...course,
       hasAccess: unlockedSet.has(String(course._id)),
+      studyMaterials: materialsByCourse.get(String(course._id)) || [],
     }));
 
     return res.status(200).json({ courses: enriched });
@@ -402,6 +443,10 @@ export async function adminDeleteCourse(req, res) {
     await deleteStoredPdfQuietly({ bucket: 'courses', ref: course.pdfFilename });
     clearCoursePreviews(course._id);
     await Enrollment.deleteMany({ courseId: course._id });
+    await StudyMaterial.updateMany(
+      { courseId: course._id },
+      { $set: { linkedToCourse: false, courseId: null } }
+    );
     await course.deleteOne();
     return res.status(200).json({ message: 'Course and its access grants were removed.' });
   } catch (err) {

@@ -4,8 +4,10 @@ server/.env
 server/storage/courses/*
 server/storage/previews/*
 server/storage/tests/*
+server/storage/materials/*
 !server/storage/courses/.gitkeep
 !server/storage/previews/.gitkeep
 !server/storage/tests/.gitkeep
+!server/storage/materials/.gitkeep
 *.log
 .DS_Store
