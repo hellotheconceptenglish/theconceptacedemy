@@ -3,8 +3,10 @@ import { CheckCircle2, MessageCircle } from 'lucide-react';
 import Seo from '../components/Seo.jsx';
 import PageHero from '../components/PageHero.jsx';
 import { ACADEMIC_PROGRAMMES, SITE, buildWhatsAppUrl } from '../config/site.js';
+import { useSiteSettings } from '../context/SiteSettingsContext.jsx';
 
 export default function AdmissionsPage() {
+  const { settings } = useSiteSettings();
   const [form, setForm] = useState({
     studentName: '',
     email: '',
@@ -55,7 +57,7 @@ export default function AdmissionsPage() {
                 },
                 {
                   title: '2. Submit Enquiry on WhatsApp',
-                  desc: 'Send your name, email ID, and desired batch/course directly to the teacher on WhatsApp (+91 97339 51297).',
+                  desc: `Send your name, email ID, and desired batch/course directly to the teacher on WhatsApp (${settings.phoneDisplay}).`,
                 },
                 {
                   title: '3. Offline Fee Confirmation',
@@ -63,7 +65,7 @@ export default function AdmissionsPage() {
                 },
                 {
                   title: '4. Instant Portal Activation',
-                  desc: 'Give your Email ID to the teacher. Once granted in the academy portal, log in with Email + Password + OTP to read full course PDFs and mock tests.',
+                  desc: 'Give your Email ID to the teacher. Once granted in the academy portal, sign in with Email + Password to read full course PDFs and mock tests.',
                 },
               ].map((step) => (
                 <li

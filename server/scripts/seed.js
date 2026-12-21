@@ -183,11 +183,11 @@ async function seed() {
   await connectDB();
 
   // 1. Admin Account
-  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@theconcept.in').trim().toLowerCase();
+  const adminEmail = (process.env.ADMIN_ID || process.env.ADMIN_EMAIL || 'admin').trim().toLowerCase();
   const adminPassword = process.env.ADMIN_PASSWORD || 'ConceptAdmin@2026';
   const adminName = process.env.ADMIN_NAME || 'Principal Administrator';
 
-  let admin = await User.findOne({ email: adminEmail });
+  let admin = await User.findOne({ role: 'admin' });
   if (!admin) {
     const passwordHash = await bcrypt.hash(adminPassword, 10);
     admin = await User.create({
@@ -199,7 +199,7 @@ async function seed() {
     });
     console.log(`[SEED] Created Admin account: ${adminEmail}`);
   } else {
-    console.log(`[SEED] Admin account already exists: ${adminEmail}`);
+    console.log(`[SEED] Admin account already exists: ${admin.email}`);
   }
 
   // 2. Announcements

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const ADMIN_ID_RE = /^[a-z0-9._@-]{3,80}$/;
 
 export function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
@@ -8,6 +9,10 @@ export function normalizeEmail(email) {
 
 export function isValidEmail(email) {
   return EMAIL_RE.test(normalizeEmail(email));
+}
+
+export function isValidAdminId(id) {
+  return ADMIN_ID_RE.test(normalizeEmail(id));
 }
 
 export function generateOtp() {
@@ -29,6 +34,16 @@ export function safeCompareHex(a, b) {
 
 export function sanitizeString(val, maxLen = 500) {
   return String(val ?? '').trim().slice(0, maxLen);
+}
+
+export function parseFeeNumber(feeLabel) {
+  const s = String(feeLabel ?? '').trim().toLowerCase();
+  if (!s) return null;
+  if (s === 'free') return 0;
+  const match = s.replace(/,/g, '').match(/\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const num = Number(match[0]);
+  return Number.isFinite(num) && num >= 0 ? num : null;
 }
 
 export function parseResultsList(rawResults, totalMarks) {

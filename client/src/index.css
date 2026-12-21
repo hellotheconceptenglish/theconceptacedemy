@@ -34,6 +34,64 @@
   }
 }
 
+/* Clean custom scrollbars (replaces clunky Windows default arrow scrollbars) */
+.concept-scroll-dark {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(223, 185, 105, 0.35) transparent;
+}
+.concept-scroll-dark::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.concept-scroll-dark::-webkit-scrollbar-track {
+  background: transparent;
+}
+.concept-scroll-dark::-webkit-scrollbar-thumb {
+  background: rgba(223, 185, 105, 0.28);
+  border-radius: 999px;
+}
+.concept-scroll-dark::-webkit-scrollbar-thumb:hover {
+  background: rgba(223, 185, 105, 0.5);
+}
+.concept-scroll-dark::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.concept-scroll-light {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(80, 9, 14, 0.22) transparent;
+}
+.concept-scroll-light::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.concept-scroll-light::-webkit-scrollbar-track {
+  background: transparent;
+}
+.concept-scroll-light::-webkit-scrollbar-thumb {
+  background: rgba(80, 9, 14, 0.2);
+  border-radius: 999px;
+}
+.concept-scroll-light::-webkit-scrollbar-thumb:hover {
+  background: rgba(80, 9, 14, 0.36);
+}
+.concept-scroll-light::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Remove harsh default browser black focus outline on form controls */
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 3px rgba(182, 138, 62, 0.18);
+}
+
 /* Subtle, fast, classy motion (keeps site smooth & quick to load) */
 @keyframes fadeSlideUp {
   from {
@@ -42,7 +100,7 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -73,8 +131,38 @@
   }
 }
 
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0.65;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes modalPop {
+  from {
+    transform: scale(0.96) translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
 .animate-fade-in {
   animation: fadeSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-in {
+  animation: drawerSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-pop {
+  animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-float-gentle {

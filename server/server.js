@@ -13,8 +13,14 @@ import announcementRoutes from './routes/route.announcement.js';
 import courseRoutes from './routes/route.course.js';
 import testRoutes from './routes/route.test.js';
 import studyMaterialRoutes from './routes/route.studyMaterial.js';
+import onlineTestRoutes from './routes/route.onlineTest.js';
+import adminRoutes from './routes/route.admin.js';
+import videoRoutes from './routes/route.video.js';
+import siteSettingsRoutes from './routes/route.siteSettings.js';
 import { isGDriveConfigured } from './utils/util.storage.js';
 import { isGmailApiConfigured, isSmtpConfigured } from './utils/util.mailer.js';
+import { isYouTubeConfigured } from './utils/util.youtube.js';
+import { isCloudinaryConfigured } from './utils/util.cloudinary.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,6 +75,10 @@ app.use('/api/announcements', announcementRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/tests', testRoutes);
 app.use('/api/materials', studyMaterialRoutes);
+app.use('/api/online-tests', onlineTestRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/videos', videoRoutes);
+app.use('/api/settings', siteSettingsRoutes);
 
 // Multer & global API error handler
 app.use((err, _req, res, _next) => {
@@ -118,6 +128,16 @@ async function start() {
           '[MAILER] No email transport configured — OTP emails will print to this console in dev mode.'
         );
       }
+      console.log(
+        isYouTubeConfigured()
+          ? '[VIDEO] YouTube Unlisted direct-upload API ACTIVE.'
+          : '[VIDEO] YouTube API not configured yet (run `npm run youtube:auth` to enable direct upload).'
+      );
+      console.log(
+        isCloudinaryConfigured()
+          ? '[MEDIA] Cloudinary thumbnail storage ACTIVE.'
+          : '[MEDIA] Cloudinary not configured yet (thumbnails fall back to YouTube preview).'
+      );
     });
   } catch (err) {
     console.error('[FATAL] Failed to start server:', err);

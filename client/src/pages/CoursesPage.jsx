@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Eye,
   FileText,
+  Film,
   GraduationCap,
   Layers,
   LayoutGrid,
@@ -24,6 +25,8 @@ import CourseBookCover from '../components/CourseBookCover.jsx';
 import IncludedMaterialsList from '../components/IncludedMaterialsList.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import PdfReaderModal from '../components/PdfReaderModal.jsx';
+import VideoCoursesSection from '../components/VideoCoursesSection.jsx';
+import VideoPlayerModal from '../components/VideoPlayerModal.jsx';
 import { CardSkeletonGrid } from '../components/Skeletons.jsx';
 import { BOARD_SHOWCASE, COURSE_BOARDS, SITE } from '../config/site.js';
 import { apiRequest, formatDate } from '../api/client.js';
@@ -232,9 +235,10 @@ export default function CoursesPage() {
 
   const catalogueRef = useRef(null);
   const materialsRef = useRef(null);
+  const videosRef = useRef(null);
   const materialCardRefs = useRef(new Map());
 
-  // Library section view: 'all' | 'courses' | 'materials'
+  // Library section view: 'all' | 'courses' | 'materials' | 'videos'
   const [sectionView, setSectionView] = useState('all');
 
   // Courses state
@@ -257,10 +261,14 @@ export default function CoursesPage() {
 
   const [openFaq, setOpenFaq] = useState(0);
   const [readerState, setReaderState] = useState(null);
+  const [videoCatalog, setVideoCatalog] = useState({ chapters: [], standaloneVideos: [] });
+  const [loadingVideos, setLoadingVideos] = useState(true);
+  const [videoModal, setVideoModal] = useState(null);
 
   function fetchAll() {
     setLoadingCourses(true);
     setLoadingMaterials(true);
+    setLoadingVideos(true);
     setCoursesError('');
     setMaterialsError('');
 
@@ -279,20 +287,34 @@ export default function CoursesPage() {
         setMaterialsError(err.message || 'Could not load study materials.');
       })
       .finally(() => setLoadingMaterials(false));
+
+    apiRequest('/videos/catalog')
+      .then((d) =>
+        setVideoCatalog({
+          chapters: d.chapters || [],
+          standaloneVideos: d.standaloneVideos || [],
+        })
+      )
+      .catch(() => setVideoCatalog({ chapters: [], standaloneVideos: [] }))
+      .finally(() => setLoadingVideos(false));
   }
 
   useEffect(() => {
     fetchAll();
   }, [user]);
 
-  // Handle #study-materials hash jump
+  // Handle #study-materials / #video-courses hash jump
   useEffect(() => {
     if (location.hash === '#study-materials' && !loadingMaterials) {
       setTimeout(() => {
         materialsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 80);
+    } else if (location.hash === '#video-courses' && !loadingVideos) {
+      setTimeout(() => {
+        videosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
     }
-  }, [location.hash, loadingMaterials]);
+  }, [location.hash, loadingMaterials, loadingVideos]);
 
   // Smoothly scroll to & highlight targeted study material (?material=<id>)
   useEffect(() => {
@@ -540,6 +562,19 @@ export default function CoursesPage() {
                   <Layers className="h-4 w-4 text-gold-light" />
                   <span>Study Materials</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSectionView('all');
+                    setTimeout(() => {
+                      videosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 50);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg border border-gold-light/45 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+                >
+                  <Film className="h-4 w-4 text-gold-light" />
+                  <span>Video Lectures</span>
+                </button>
                 <WhatsAppButton
                   size="lg"
                   label="Ask on WhatsApp"
@@ -654,9 +689,23 @@ export default function CoursesPage() {
             </p>
             <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-line bg-parchment/70 p-1">
               {[
-                { id: 'all', label: `All (${courses.length + materials.length})` },
+                {
+                  id: 'all',
+                  label: `All (${
+                    courses.length +
+                    materials.length +
+                    videoCatalog.chapters.length +
+                    videoCatalog.standaloneVideos.length
+                  })`,
+                },
                 { id: 'courses', label: `Courses (${courses.length})` },
                 { id: 'materials', label: `Study Materials (${materials.length})` },
+                {
+                  id: 'videos',
+                  label: `Video Lectures (${
+                    videoCatalog.chapters.length + videoCatalog.standaloneVideos.length
+                  })`,
+                },
               ].map((opt) => (
                 <button
                   key={opt.id}
@@ -1178,6 +1227,17 @@ export default function CoursesPage() {
                         }`}
                       />
 
+                      {m.thumbnailUrl && (
+                        <div className="aspect-[16/9] w-full overflow-hidden bg-navy-deep border-b border-line">
+                          <img
+                            src={m.thumbnailUrl}
+                            alt={m.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      )}
+
                       <div className="p-5 flex-1 flex flex-col">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1 rounded-full bg-parchment px-2.5 py-0.5 text-[11px] font-semibold text-navy">
@@ -1294,6 +1354,40 @@ export default function CoursesPage() {
                 })}
               </div>
             )}
+          </div>
+        </section>
+      )}
+
+      {/* ============ 5b. VIDEO COURSES & CHAPTERS ============ */}
+      {(sectionView === 'all' || sectionView === 'videos') && (
+        <section
+          ref={videosRef}
+          id="video-courses"
+          className="bg-paper py-12 sm:py-16 border-b border-line scroll-mt-20"
+        >
+          <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold inline-flex items-center gap-1.5">
+                  <Film className="h-3.5 w-3.5" /> On-Site Protected Lectures
+                </p>
+                <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-navy">
+                  Video Courses &amp; Chapters
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-slate-600 max-w-2xl">
+                  Watch chapter-wise video courses and standalone lectures right inside our website.
+                  Chapters with free preview enabled let you watch the first lecture free before buying.
+                </p>
+              </div>
+            </div>
+
+            <VideoCoursesSection
+              chapters={videoCatalog.chapters}
+              standaloneVideos={videoCatalog.standaloneVideos}
+              loading={loadingVideos}
+              user={user}
+              onPlayVideo={setVideoModal}
+            />
           </div>
         </section>
       )}
@@ -1471,6 +1565,13 @@ export default function CoursesPage() {
         metaUrl={readerState?.metaUrl}
         course={readerState?.course}
         student={user}
+      />
+
+      <VideoPlayerModal
+        isOpen={Boolean(videoModal)}
+        videoId={videoModal?.id}
+        initialTitle={videoModal?.title || ''}
+        onClose={() => setVideoModal(null)}
       />
     </>
   );

@@ -1,5 +1,6 @@
-import { MessageCircle } from 'lucide-react';
+import { WhatsAppIcon } from './SocialIcons.jsx';
 import { buildCourseWhatsAppUrl, buildWhatsAppUrl } from '../config/site.js';
+import { useSiteSettings } from '../context/SiteSettingsContext.jsx';
 
 export default function WhatsAppButton({
   label = 'Buy Now on WhatsApp',
@@ -9,11 +10,13 @@ export default function WhatsAppButton({
   className = '',
   size = 'md',
 }) {
+  const { settings } = useSiteSettings();
   const href = course
     ? buildCourseWhatsAppUrl({ ...course, student })
     : buildWhatsAppUrl(
         message ||
-          "Hello Sir/Ma'am, I would like to enquire about classes at THE CONCEPT — Medinipur."
+          "Hello Sir/Ma'am, I would like to enquire about classes at THE CONCEPT — Medinipur.",
+        settings.whatsappNumber
       );
 
   const padding =
@@ -26,7 +29,7 @@ export default function WhatsAppButton({
       rel="noopener noreferrer"
       className={`inline-flex items-center justify-center gap-2 rounded-md bg-emerald-wa font-medium text-white transition-colors hover:bg-[#16593e] ${padding} ${className}`}
     >
-      <MessageCircle className="h-4 w-4 shrink-0" />
+      <WhatsAppIcon className="h-4 w-4 shrink-0" />
       <span>{label}</span>
     </a>
   );

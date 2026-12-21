@@ -9,11 +9,21 @@ export const SITE = {
   whatsappNumber: '919733951297',
   email: 'hello.theconcept@yahoo.com',
   hours: 'Monday – Sunday: 7:00 AM – 8:30 PM (Sunday Mock Tests: 9:00 AM)',
+  facebookUrl: '',
+  instagramUrl: '',
   sessionLabel: 'Academic Session 2026–27',
 };
 
-export function buildWhatsAppUrl(message) {
-  return `https://wa.me/${SITE.whatsappNumber}?text=${encodeURIComponent(message)}`;
+let runtimeWhatsAppNumber = SITE.whatsappNumber;
+
+export function setRuntimeWhatsAppNumber(num) {
+  const digits = String(num || '').replace(/\D/g, '');
+  runtimeWhatsAppNumber = digits.length >= 10 ? digits : SITE.whatsappNumber;
+}
+
+export function buildWhatsAppUrl(message, overrideNumber = null) {
+  const digits = String(overrideNumber || runtimeWhatsAppNumber || SITE.whatsappNumber).replace(/\D/g, '');
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
 export function buildCourseWhatsAppUrl({ title, board, level, feeLabel, student }) {

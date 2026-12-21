@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Eye,
+  Film,
   GraduationCap,
   Lock,
   MessageCircle,
@@ -21,6 +22,8 @@ import {
 import Seo from '../components/Seo.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import PdfReaderModal from '../components/PdfReaderModal.jsx';
+import VideoCoursesSection from '../components/VideoCoursesSection.jsx';
+import VideoPlayerModal from '../components/VideoPlayerModal.jsx';
 import CourseBookCover from '../components/CourseBookCover.jsx';
 import { CardSkeletonGrid, ListSkeleton } from '../components/Skeletons.jsx';
 import {
@@ -34,14 +37,19 @@ import {
 } from '../config/site.js';
 import { apiRequest, formatDate } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useSiteSettings } from '../context/SiteSettingsContext.jsx';
 
 export default function HomePage() {
   const { user } = useAuth();
+  const { settings } = useSiteSettings();
   const [announcements, setAnnouncements] = useState([]);
   const [annLoading, setAnnLoading] = useState(true);
   const [courses, setCourses] = useState([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
+  const [videoCatalog, setVideoCatalog] = useState({ chapters: [], standaloneVideos: [] });
+  const [videosLoading, setVideosLoading] = useState(true);
   const [readerState, setReaderState] = useState(null);
+  const [videoModal, setVideoModal] = useState(null);
 
   useEffect(() => {
     apiRequest('/announcements?limit=4')
@@ -53,6 +61,16 @@ export default function HomePage() {
       .then((d) => setCourses((d.courses || []).slice(0, 3)))
       .catch(() => setCourses([]))
       .finally(() => setCoursesLoading(false));
+
+    apiRequest('/videos/catalog')
+      .then((d) =>
+        setVideoCatalog({
+          chapters: (d.chapters || []).slice(0, 2),
+          standaloneVideos: (d.standaloneVideos || []).slice(0, 3),
+        })
+      )
+      .catch(() => setVideoCatalog({ chapters: [], standaloneVideos: [] }))
+      .finally(() => setVideosLoading(false));
   }, [user]);
 
   const counsellingUrl = buildWhatsAppUrl(
@@ -90,7 +108,7 @@ export default function HomePage() {
               <div className="inline-flex items-center gap-1.5 rounded-full border border-gold-light/40 bg-white/10 backdrop-blur-sm px-3 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.16em] text-gold-light">
                 <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-gold-bright" />
                 <span className="sm:hidden">Session 2026–27 &bull; Medinipur</span>
-                <span className="hidden sm:inline">{SITE.sessionLabel} &bull; {SITE.location}</span>
+                <span className="hidden sm:inline">{SITE.sessionLabel} &bull; {settings.location}</span>
               </div>
 
               <h1 className="mt-4 sm:mt-6 font-display text-[2rem] sm:text-5xl lg:text-[3.4rem] font-bold leading-[1.15] sm:leading-[1.12] tracking-tight text-white">
@@ -520,6 +538,46 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ============ 6b. VIDEO COURSES & LECTURES (PUBLIC SHOWCASE) ============ */}
+      {(videosLoading ||
+        videoCatalog.chapters.length > 0 ||
+        videoCatalog.standaloneVideos.length > 0) && (
+        <section className="bg-white border-b border-line py-11 sm:py-16">
+          <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 space-y-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+                  <Film className="h-3.5 w-3.5" />
+                  <span>Protected On-Site Lectures</span>
+                </p>
+                <h2 className="mt-1.5 font-display text-3xl sm:text-4xl font-bold text-navy">
+                  Video Courses &amp; Chapters
+                </h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  Watch chapter-wise video courses and standalone lectures right inside the website.
+                  Free preview lectures play immediately — unlock full chapters via WhatsApp.
+                </p>
+              </div>
+              <Link
+                to="/courses#video-courses"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-navy-soft transition-colors"
+              >
+                <span>View All Videos</span>
+                <ArrowRight className="h-4 w-4 text-gold-light" />
+              </Link>
+            </div>
+
+            <VideoCoursesSection
+              chapters={videoCatalog.chapters}
+              standaloneVideos={videoCatalog.standaloneVideos}
+              loading={videosLoading}
+              user={user}
+              onPlayVideo={setVideoModal}
+            />
+          </div>
+        </section>
+      )}
+
       {/* ============ 7. COMPETITIVE EDGE PROMOTIONAL SPOTLIGHT ============ */}
       <section className="relative overflow-hidden bg-navy-mesh text-white py-11 sm:py-16">
         <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
@@ -729,12 +787,12 @@ export default function HomePage() {
                   {
                     n: '2',
                     title: 'Message on WhatsApp',
-                    desc: 'Confirm batch timing & fee manually with the academy at +91 97339 51297.',
+                    desc: `Confirm batch timing & fee manually with the academy at ${settings.phoneDisplay}.`,
                   },
                   {
                     n: '3',
                     title: 'Unlock Your Student Portal',
-                    desc: 'Log in with Email + Password + OTP to read unlocked books & Sunday mock tests.',
+                    desc: 'Log in with Email + Password to read unlocked books & Sunday mock tests.',
                   },
                 ].map((step) => (
                   <li key={step.n} className="flex gap-3.5 items-start">
@@ -780,6 +838,13 @@ export default function HomePage() {
         pageUrlBase={readerState?.pageUrlBase}
         course={readerState?.course}
         student={user}
+      />
+
+      <VideoPlayerModal
+        isOpen={Boolean(videoModal)}
+        videoId={videoModal?.id}
+        initialTitle={videoModal?.title || ''}
+        onClose={() => setVideoModal(null)}
       />
     </>
   );

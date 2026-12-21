@@ -1,3 +1,4 @@
+import fs from 'fs';
 import mongoose from 'mongoose';
 import { Course, COURSE_BOARDS } from '../models/model.course.js';
 import { Enrollment } from '../models/model.enrollment.js';
@@ -21,7 +22,17 @@ import {
   persistUploadedPdf,
   storedPdfExistsLocallyOrOnDrive,
 } from '../utils/util.storage.js';
-import { isValidEmail, normalizeEmail, sanitizeString } from '../utils/util.validators.js';
+import {
+  deleteImageFromCloudinaryQuietly,
+  isCloudinaryConfigured,
+  uploadImageToCloudinary,
+} from '../utils/util.cloudinary.js';
+import {
+  isValidEmail,
+  normalizeEmail,
+  parseFeeNumber,
+  sanitizeString,
+} from '../utils/util.validators.js';
 
 const BOARD_SET = new Set(COURSE_BOARDS);
 
@@ -301,20 +312,25 @@ export async function adminListCourses(_req, res) {
 }
 
 export async function adminCreateCourse(req, res) {
+  const pdfFile = req.files?.pdf?.[0] || req.file || null;
+  const thumbFile = req.files?.thumbnail?.[0] || null;
   try {
-    if (!req.file) {
+    if (!pdfFile) {
+      if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
       return res.status(400).json({ error: 'Please attach a PDF file for the course.' });
     }
 
-    const filePath = resolveSafeStoragePath(COURSES_DIR, req.file.filename);
+    const filePath = resolveSafeStoragePath(COURSES_DIR, pdfFile.filename);
     if (!filePath || !verifyPdfMagicBytes(filePath)) {
-      deleteFileQuietly(COURSES_DIR, req.file.filename);
+      deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+      if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
       return res.status(400).json({ error: 'Uploaded file is not a valid PDF document.' });
     }
 
     const title = sanitizeString(req.body?.title, 180);
     if (!title) {
-      deleteFileQuietly(COURSES_DIR, req.file.filename);
+      deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+      if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
       return res.status(400).json({ error: 'Course title is required.' });
     }
 
@@ -322,7 +338,8 @@ export async function adminCreateCourse(req, res) {
     try {
       totalPages = await getPdfPageCount(filePath);
     } catch {
-      deleteFileQuietly(COURSES_DIR, req.file.filename);
+      deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+      if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
       return res.status(400).json({ error: 'Unable to read this PDF. Please upload a non-corrupted PDF.' });
     }
 
@@ -332,9 +349,29 @@ export async function adminCreateCourse(req, res) {
 
     const storedRef = await persistUploadedPdf({
       bucket: 'courses',
-      localFilename: req.file.filename,
-      originalName: req.file.originalname,
+      localFilename: pdfFile.filename,
+      originalName: pdfFile.originalname,
     });
+
+    let thumbnailUrl = '';
+    let thumbnailPublicId = '';
+    if (thumbFile?.filename) {
+      const thumbPath = resolveSafeStoragePath(COURSES_DIR, thumbFile.filename);
+      try {
+        if (thumbPath && isCloudinaryConfigured()) {
+          const buf = await fs.promises.readFile(thumbPath);
+          const up = await uploadImageToCloudinary({
+            buffer: buf,
+            mimeType: thumbFile.mimetype || 'image/jpeg',
+            folder: 'the-concept/courses',
+          });
+          thumbnailUrl = up.url;
+          thumbnailPublicId = up.publicId;
+        }
+      } finally {
+        deleteFileQuietly(COURSES_DIR, thumbFile.filename);
+      }
+    }
 
     const course = await Course.create({
       title,
@@ -345,58 +382,85 @@ export async function adminCreateCourse(req, res) {
       previewPages,
       totalPages,
       pdfFilename: storedRef,
-      originalFilename: sanitizeString(req.file.originalname, 180) || 'course.pdf',
-      fileSizeBytes: req.file.size || 0,
+      originalFilename: sanitizeString(pdfFile.originalname, 180) || 'course.pdf',
+      fileSizeBytes: pdfFile.size || 0,
+      thumbnailUrl,
+      thumbnailPublicId,
       isPublished: req.body?.isPublished !== 'false' && req.body?.isPublished !== false,
       createdBy: req.user._id,
     });
 
     const clean = course.toObject();
     delete clean.pdfFilename;
+    delete clean.thumbnailPublicId;
     return res.status(201).json({ course: { ...clean, enrolledCount: 0 } });
   } catch (err) {
-    if (req.file?.filename) {
-      deleteFileQuietly(COURSES_DIR, req.file.filename);
-    }
+    if (pdfFile?.filename) deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+    if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
     console.error('[COURSES create]', err);
-    return res.status(500).json({ error: 'Failed to publish course.' });
+    return res.status(500).json({ error: err.message || 'Failed to publish course.' });
   }
 }
 
 export async function adminUpdateCourse(req, res) {
+  const pdfFile = req.files?.pdf?.[0] || req.file || null;
+  const thumbFile = req.files?.thumbnail?.[0] || null;
   try {
-    const course = await Course.findById(req.params.id).select('+pdfFilename');
+    const course = await Course.findById(req.params.id).select('+pdfFilename +thumbnailPublicId');
     if (!course) {
-      if (req.file?.filename) deleteFileQuietly(COURSES_DIR, req.file.filename);
+      if (pdfFile?.filename) deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+      if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
       return res.status(404).json({ error: 'Course not found.' });
     }
 
-    if (req.file) {
-      const newPath = resolveSafeStoragePath(COURSES_DIR, req.file.filename);
+    if (pdfFile) {
+      const newPath = resolveSafeStoragePath(COURSES_DIR, pdfFile.filename);
       if (!newPath || !verifyPdfMagicBytes(newPath)) {
-        deleteFileQuietly(COURSES_DIR, req.file.filename);
+        deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+        if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
         return res.status(400).json({ error: 'Replacement file is not a valid PDF document.' });
       }
       let newPages = 1;
       try {
         newPages = await getPdfPageCount(newPath);
       } catch {
-        deleteFileQuietly(COURSES_DIR, req.file.filename);
+        deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+        if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
         return res.status(400).json({ error: 'Unable to read the replacement PDF.' });
       }
       const oldRef = course.pdfFilename;
       const newRef = await persistUploadedPdf({
         bucket: 'courses',
-        localFilename: req.file.filename,
-        originalName: req.file.originalname,
+        localFilename: pdfFile.filename,
+        originalName: pdfFile.originalname,
       });
       course.pdfFilename = newRef;
-      course.originalFilename = sanitizeString(req.file.originalname, 180) || 'course.pdf';
-      course.fileSizeBytes = req.file.size || 0;
+      course.originalFilename = sanitizeString(pdfFile.originalname, 180) || 'course.pdf';
+      course.fileSizeBytes = pdfFile.size || 0;
       course.totalPages = newPages;
       evictStoredPdfCache({ bucket: 'courses', ref: oldRef });
       await deleteStoredPdfQuietly({ bucket: 'courses', ref: oldRef });
       clearCoursePreviews(course._id);
+    }
+
+    if (thumbFile?.filename) {
+      const thumbPath = resolveSafeStoragePath(COURSES_DIR, thumbFile.filename);
+      try {
+        if (thumbPath && isCloudinaryConfigured()) {
+          const prevThumbId = course.thumbnailPublicId;
+          const buf = await fs.promises.readFile(thumbPath);
+          const up = await uploadImageToCloudinary({
+            buffer: buf,
+            mimeType: thumbFile.mimetype || 'image/jpeg',
+            folder: 'the-concept/courses',
+          });
+          course.thumbnailUrl = up.url;
+          course.thumbnailPublicId = up.publicId;
+          if (prevThumbId) deleteImageFromCloudinaryQuietly(prevThumbId);
+        }
+      } finally {
+        deleteFileQuietly(COURSES_DIR, thumbFile.filename);
+      }
     }
 
     if (req.body?.title !== undefined) {
@@ -425,22 +489,25 @@ export async function adminUpdateCourse(req, res) {
     const enrolledCount = await Enrollment.countDocuments({ courseId: course._id });
     const clean = course.toObject();
     delete clean.pdfFilename;
+    delete clean.thumbnailPublicId;
     return res.status(200).json({ course: { ...clean, enrolledCount } });
   } catch (err) {
-    if (req.file?.filename) deleteFileQuietly(COURSES_DIR, req.file.filename);
+    if (pdfFile?.filename) deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+    if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
     console.error('[COURSES update]', err);
-    return res.status(500).json({ error: 'Failed to update course.' });
+    return res.status(500).json({ error: err.message || 'Failed to update course.' });
   }
 }
 
 export async function adminDeleteCourse(req, res) {
   try {
-    const course = await Course.findById(req.params.id).select('+pdfFilename');
+    const course = await Course.findById(req.params.id).select('+pdfFilename +thumbnailPublicId');
     if (!course) {
       return res.status(404).json({ error: 'Course not found.' });
     }
     evictStoredPdfCache({ bucket: 'courses', ref: course.pdfFilename });
     await deleteStoredPdfQuietly({ bucket: 'courses', ref: course.pdfFilename });
+    if (course.thumbnailPublicId) deleteImageFromCloudinaryQuietly(course.thumbnailPublicId);
     clearCoursePreviews(course._id);
     await Enrollment.deleteMany({ courseId: course._id });
     await StudyMaterial.updateMany(
@@ -489,6 +556,7 @@ export async function adminGrantAccess(req, res) {
     const email = normalizeEmail(req.body?.email);
     const courseId = req.body?.courseId;
     const note = sanitizeString(req.body?.note, 200);
+    const rawAmountPaid = req.body?.amountPaid;
 
     if (!isValidEmail(email)) {
       return res.status(400).json({ error: 'Please enter a valid student email ID.' });
@@ -509,10 +577,22 @@ export async function adminGrantAccess(req, res) {
       });
     }
 
+    const listedPrice = parseFeeNumber(course.feeLabel);
+    let amountPaid = null;
+    if (rawAmountPaid !== undefined && rawAmountPaid !== null && String(rawAmountPaid).trim() !== '') {
+      const parsed = Number(rawAmountPaid);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return res.status(400).json({ error: 'Amount paid must be a valid non-negative number.' });
+      }
+      amountPaid = Math.round(parsed * 100) / 100;
+    }
+
     const enrollment = await Enrollment.create({
       email,
       courseId,
       note,
+      amountPaid,
+      listedPrice,
       grantedBy: req.user._id,
       grantedAt: new Date(),
     });

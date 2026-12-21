@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { SiteSettingsProvider } from './context/SiteSettingsContext.jsx';
 import Layout from './components/Layout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 
@@ -9,6 +10,7 @@ import HomePage from './pages/HomePage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import ProgrammesPage from './pages/ProgrammesPage.jsx';
 import CoursesPage from './pages/CoursesPage.jsx';
+import VideoChapterPage from './pages/VideoChapterPage.jsx';
 import MockTestsPage from './pages/MockTestsPage.jsx';
 import AnnouncementsPage from './pages/AnnouncementsPage.jsx';
 import AdmissionsPage from './pages/AdmissionsPage.jsx';
@@ -23,6 +25,7 @@ import AdminDashboard from './pages/AdminDashboard.jsx';
 export default function App() {
   return (
     <HelmetProvider>
+      <SiteSettingsProvider>
       <AuthProvider>
         <BrowserRouter>
           <Routes>
@@ -31,6 +34,7 @@ export default function App() {
               <Route path="/about" element={<AboutPage />} />
               <Route path="/programmes" element={<ProgrammesPage />} />
               <Route path="/courses" element={<CoursesPage />} />
+              <Route path="/videos/chapter/:chapterId" element={<VideoChapterPage />} />
               <Route path="/study-materials" element={<Navigate to="/courses#study-materials" replace />} />
               <Route path="/competitive-edge" element={<Navigate to="/programmes#competitive-edge" replace />} />
               <Route path="/mock-tests" element={<MockTestsPage />} />
@@ -67,6 +71,7 @@ export default function App() {
           </Routes>
         </BrowserRouter>
       </AuthProvider>
+      </SiteSettingsProvider>
     </HelmetProvider>
   );
 }

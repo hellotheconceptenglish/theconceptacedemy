@@ -14,6 +14,48 @@ export default function CourseBookCover({ course, compact = false }) {
   const style = BOARD_PALETTES[course?.board] || BOARD_PALETTES.ICSE;
   const previewCount = Math.min(course?.previewPages || 3, course?.totalPages || 3);
 
+  // Use uploaded Cloudinary thumbnail if provided
+  if (course?.thumbnailUrl) {
+    return (
+      <div
+        className={`relative overflow-hidden rounded-xl bg-navy-deep ${
+          compact ? 'aspect-[16/10]' : 'aspect-[16/10]'
+        } flex flex-col justify-between text-white shadow-md`}
+      >
+        <img
+          src={course.thumbnailUrl}
+          alt={course.title || 'Course thumbnail'}
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/35"
+        />
+        <div className="relative z-10 flex items-center justify-between gap-2 p-3">
+          <span
+            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-xs ${style.badge}`}
+          >
+            {course?.board || 'Study Edition'}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-black/45 backdrop-blur-xs px-2 py-0.5 text-[10px] font-medium text-gold-light border border-white/15">
+            <ShieldCheck className="h-3 w-3" />
+            View Only
+          </span>
+        </div>
+        <div className="relative z-10 flex items-center justify-between text-[10px] text-slate-100 px-3 py-2.5">
+          <span className="inline-flex items-center gap-1 font-medium">
+            <BookOpen className="h-3 w-3 text-gold-light" />
+            {course?.totalPages || 0} pages
+          </span>
+          <span className="font-semibold text-gold-light">
+            {course?.hasAccess ? 'Unlocked' : `${previewCount}p Free Preview`}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`relative overflow-hidden rounded-lg bg-gradient-to-br ${style.bg} ${

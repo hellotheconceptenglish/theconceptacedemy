@@ -67,7 +67,7 @@ const userSchema = new mongoose.Schema(
     },
     otpPurpose: {
       type: String,
-      enum: ['login', 'register', null],
+      enum: ['login', 'register', 'reset', null],
       select: false,
       default: null,
     },

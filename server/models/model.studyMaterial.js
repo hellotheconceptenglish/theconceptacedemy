@@ -60,6 +60,17 @@ const studyMaterialSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    thumbnailUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    thumbnailPublicId: {
+      type: String,
+      trim: true,
+      default: '',
+      select: false,
+    },
     linkedToCourse: {
       type: Boolean,
       default: false,

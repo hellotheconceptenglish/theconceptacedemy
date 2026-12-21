@@ -8,8 +8,10 @@
     "dev": "node --watch server.js",
     "start": "node server.js",
     "seed": "node scripts/seed.js",
+    "seed:demo": "node scripts/seed-demo.js",
     "gdrive:auth": "node scripts/gdrive-auth.js",
-    "gmail:auth": "node scripts/gmail-auth.js"
+    "gmail:auth": "node scripts/gmail-auth.js",
+    "youtube:auth": "node scripts/youtube-auth.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

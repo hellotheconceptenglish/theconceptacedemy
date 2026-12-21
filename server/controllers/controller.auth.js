@@ -10,6 +10,7 @@ import { sendOtpEmail } from '../utils/util.mailer.js';
 import {
   generateOtp,
   hashOtp,
+  isValidAdminId,
   isValidEmail,
   normalizeEmail,
   safeCompareHex,
@@ -134,29 +135,26 @@ export async function registerStudent(req, res) {
 
 export async function loginStepOne(req, res) {
   try {
-    const email = normalizeEmail(req.body?.email);
-    const password = String(req.body?.password || '');
     const portal = req.body?.portal === 'admin' ? 'admin' : 'student';
+    const password = String(req.body?.password || '');
 
-    if (!isValidEmail(email) || !password) {
-      return res.status(400).json({ error: 'Please enter both your email ID and password.' });
-    }
+    // Admin portal: direct Admin ID + Password (no email required, no OTP)
+    if (portal === 'admin') {
+      const adminId = normalizeEmail(req.body?.adminId ?? req.body?.email);
+      if (!isValidAdminId(adminId) || !password) {
+        return res.status(400).json({ error: 'Please enter both your Admin ID and password.' });
+      }
 
-    const user = await User.findOne({ email }).select('+passwordHash +otpLastSentAt');
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid email ID or password.' });
-    }
+      const user = await User.findOne({ email: adminId }).select('+passwordHash');
+      if (!user || user.role !== 'admin') {
+        return res.status(401).json({ error: 'Invalid Admin ID or password.' });
+      }
 
-    if (portal === 'admin' && user.role !== 'admin') {
-      return res.status(403).json({ error: 'This account does not have administrator access.' });
-    }
+      const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+      if (!passwordMatches) {
+        return res.status(401).json({ error: 'Invalid Admin ID or password.' });
+      }
 
-    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordMatches) {
-      return res.status(401).json({ error: 'Invalid email ID or password.' });
-    }
-
-    if (user.role === 'admin') {
       user.isEmailVerified = true;
       user.otpHash = null;
       user.otpExpiresAt = null;
@@ -175,6 +173,49 @@ export async function loginStepOne(req, res) {
       });
     }
 
+    // Student portal: Email + Password (OTP only if registration email is not yet confirmed)
+    const email = normalizeEmail(req.body?.email);
+    if (!isValidEmail(email) || !password) {
+      return res.status(400).json({ error: 'Please enter both your email ID and password.' });
+    }
+
+    const user = await User.findOne({ email }).select('+passwordHash +otpLastSentAt');
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email ID or password.' });
+    }
+
+    if (user.role === 'admin') {
+      return res.status(403).json({
+        error: 'Please sign in through the Admin Login portal using your Admin ID.',
+      });
+    }
+
+    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+    if (!passwordMatches) {
+      return res.status(401).json({ error: 'Invalid email ID or password.' });
+    }
+
+    // Verified student accounts sign in directly with Email + Password (no OTP required)
+    if (user.isEmailVerified) {
+      user.otpHash = null;
+      user.otpExpiresAt = null;
+      user.otpAttempts = 0;
+      user.otpPurpose = null;
+      user.lastLoginAt = new Date();
+      await user.save();
+
+      const token = signAuthToken(user);
+      setAuthCookie(res, token);
+
+      const enrolledCount = await Enrollment.countDocuments({ email: user.email });
+      return res.status(200).json({
+        otpRequired: false,
+        user: publicUser(user, enrolledCount),
+        message: 'Signed in successfully.',
+      });
+    }
+
+    // Unverified student account — send one-time email confirmation OTP
     if (
       user.otpLastSentAt &&
       Date.now() - user.otpLastSentAt.getTime() < OTP_RESEND_COOLDOWN_MS
@@ -183,25 +224,25 @@ export async function loginStepOne(req, res) {
         (OTP_RESEND_COOLDOWN_MS - (Date.now() - user.otpLastSentAt.getTime())) / 1000
       );
       return res.status(429).json({
-        error: `An OTP was just sent. Please wait ${waitSec}s before requesting a new one.`,
+        error: `A confirmation OTP was just sent. Please wait ${waitSec}s before requesting a new one.`,
       });
     }
 
-    const mailResult = await issueAndEmailOtp(user, user.isEmailVerified ? 'login' : 'register');
+    const mailResult = await issueAndEmailOtp(user, 'register');
 
     return res.status(200).json({
       otpRequired: true,
-      purpose: user.isEmailVerified ? 'login' : 'register',
+      purpose: 'register',
       email: user.email,
       deliveredVia: mailResult.deliveredVia,
       message:
         mailResult.deliveredVia === 'console'
-          ? 'Credentials verified. SMTP is not configured in dev mode — check the server console for your 6-digit OTP.'
-          : 'A 6-digit OTP has been sent to your email ID. Enter it below to complete sign-in.',
+          ? 'Please confirm your new account. Check the server console for your 6-digit OTP.'
+          : 'Your account email is not confirmed yet. We sent a 6-digit confirmation OTP to your email.',
     });
   } catch (err) {
     console.error('[AUTH login]', err);
-    return res.status(500).json({ error: 'Unable to send OTP right now. Please try again.' });
+    return res.status(500).json({ error: 'Unable to sign in right now. Please try again.' });
   }
 }
 
@@ -334,4 +375,200 @@ export async function getMe(req, res) {
 export function logout(_req, res) {
   clearAuthCookie(res);
   return res.status(200).json({ message: 'Signed out successfully.' });
+}
+
+export async function forgotPassword(req, res) {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'Please enter a valid registered email address.' });
+    }
+
+    const user = await User.findOne({ email }).select('+otpLastSentAt');
+    if (!user || user.role === 'admin') {
+      return res.status(404).json({
+        error: 'No student account found with this email address.',
+      });
+    }
+
+    if (
+      user.otpLastSentAt &&
+      Date.now() - user.otpLastSentAt.getTime() < OTP_RESEND_COOLDOWN_MS
+    ) {
+      const waitSec = Math.ceil(
+        (OTP_RESEND_COOLDOWN_MS - (Date.now() - user.otpLastSentAt.getTime())) / 1000
+      );
+      return res.status(429).json({
+        error: `Please wait ${waitSec}s before requesting another reset OTP.`,
+      });
+    }
+
+    const mailResult = await issueAndEmailOtp(user, 'reset');
+
+    return res.status(200).json({
+      email: user.email,
+      deliveredVia: mailResult.deliveredVia,
+      message:
+        mailResult.deliveredVia === 'console'
+          ? 'Reset OTP generated (dev mode — check the server console).'
+          : 'A 6-digit password reset OTP has been sent to your email address.',
+    });
+  } catch (err) {
+    console.error('[AUTH forgotPassword]', err);
+    return res.status(500).json({ error: 'Could not send reset OTP right now. Please try again.' });
+  }
+}
+
+export async function resetPassword(req, res) {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const otp = String(req.body?.otp || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ error: 'Please enter a valid 6-digit OTP.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+
+    const user = await User.findOne({ email }).select(
+      '+otpHash +otpExpiresAt +otpAttempts +otpPurpose'
+    );
+    if (!user || user.role === 'admin' || !user.otpHash || !user.otpExpiresAt || user.otpPurpose !== 'reset') {
+      return res.status(400).json({ error: 'No active password reset request found. Request a new OTP.' });
+    }
+
+    if (Date.now() > user.otpExpiresAt.getTime()) {
+      user.otpHash = null;
+      user.otpExpiresAt = null;
+      user.otpAttempts = 0;
+      user.otpPurpose = null;
+      await user.save();
+      return res.status(400).json({ error: 'This OTP has expired. Please request a new reset OTP.' });
+    }
+
+    if (user.otpAttempts >= OTP_MAX_ATTEMPTS) {
+      user.otpHash = null;
+      user.otpExpiresAt = null;
+      user.otpAttempts = 0;
+      user.otpPurpose = null;
+      await user.save();
+      return res.status(429).json({
+        error: 'Too many invalid attempts. Please request a fresh reset OTP.',
+      });
+    }
+
+    const candidateHash = hashOtp(email, otp);
+    if (!safeCompareHex(candidateHash, user.otpHash)) {
+      user.otpAttempts += 1;
+      await user.save();
+      const remaining = Math.max(0, OTP_MAX_ATTEMPTS - user.otpAttempts);
+      return res.status(401).json({
+        error: `Incorrect OTP. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
+      });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.isEmailVerified = true;
+    user.otpHash = null;
+    user.otpExpiresAt = null;
+    user.otpAttempts = 0;
+    user.otpPurpose = null;
+    user.lastLoginAt = new Date();
+    await user.save();
+
+    const token = signAuthToken(user);
+    setAuthCookie(res, token);
+
+    const enrolledCount = await Enrollment.countDocuments({ email: user.email });
+    return res.status(200).json({
+      user: publicUser(user, enrolledCount),
+      message: 'Password updated successfully! You are now signed in.',
+    });
+  } catch (err) {
+    console.error('[AUTH resetPassword]', err);
+    return res.status(500).json({ error: 'Could not reset password right now. Please try again.' });
+  }
+}
+
+export async function updateAdminCredentials(req, res) {
+  try {
+    if (!req.user || req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Administrator access required.' });
+    }
+
+    const currentPassword = String(req.body?.currentPassword || '');
+    const newName = req.body?.name !== undefined ? sanitizeString(req.body.name, 120) : undefined;
+    const rawNewId = String(req.body?.newAdminId ?? req.body?.newEmail ?? '').trim();
+    const newPassword = req.body?.newPassword !== undefined ? String(req.body.newPassword) : '';
+
+    if (!currentPassword) {
+      return res.status(400).json({ error: 'Please enter your current password to confirm changes.' });
+    }
+
+    const admin = await User.findById(req.user._id).select('+passwordHash');
+    if (!admin) {
+      return res.status(404).json({ error: 'Admin account not found.' });
+    }
+
+    const ok = await bcrypt.compare(currentPassword, admin.passwordHash);
+    if (!ok) {
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    }
+
+    let changed = false;
+
+    if (newName !== undefined && newName.length >= 2 && newName !== admin.name) {
+      admin.name = newName;
+      changed = true;
+    }
+
+    if (rawNewId) {
+      const normalized = normalizeEmail(rawNewId);
+      if (!isValidAdminId(normalized)) {
+        return res.status(400).json({
+          error: 'Admin ID must be 3–80 characters using letters, numbers, dots, underscores, hyphens, or @ (no spaces).',
+        });
+      }
+      if (normalized !== admin.email) {
+        const conflict = await User.findOne({ email: normalized, _id: { $ne: admin._id } }).lean();
+        if (conflict) {
+          return res.status(409).json({ error: 'Another account is already using this Admin ID.' });
+        }
+        admin.email = normalized;
+        admin.isEmailVerified = true;
+        changed = true;
+      }
+    }
+
+    if (newPassword) {
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+      }
+      admin.passwordHash = await bcrypt.hash(newPassword, 10);
+      changed = true;
+    }
+
+    if (!changed) {
+      return res.status(400).json({ error: 'Please provide a new name, Admin ID, or password to update.' });
+    }
+
+    await admin.save();
+
+    // Refresh JWT cookie with updated email
+    const token = signAuthToken(admin);
+    setAuthCookie(res, token);
+
+    return res.status(200).json({
+      user: publicUser(admin, 0),
+      message: 'Admin credentials updated successfully.',
+    });
+  } catch (err) {
+    console.error('[AUTH updateAdminCredentials]', err);
+    return res.status(500).json({ error: 'Could not update admin credentials.' });
+  }
 }

@@ -152,11 +152,15 @@ export async function sendOtpEmail({ to, name, otp, purpose = 'login' }) {
   const heading =
     purpose === 'register'
       ? 'Verify Your Student Account'
-      : 'Your Login Verification Code';
+      : purpose === 'reset'
+        ? 'Reset Your Password'
+        : 'Your Login Verification Code';
   const intro =
     purpose === 'register'
-      ? 'Thank you for registering with THE CONCEPT — English Language & Literature Academy. Enter the one-time password below to verify your email address:'
-      : 'A sign-in request was received for your account at THE CONCEPT — English Language & Literature Academy. Enter the one-time password below to complete your login:';
+      ? 'Thank you for registering with The Concept — English Language & Literature Academy. Enter the one-time password below to verify your email address:'
+      : purpose === 'reset'
+        ? 'We received a request to reset your password at The Concept — English Language & Literature Academy. Enter the 6-digit OTP below to create a new password:'
+        : 'A sign-in request was received for your account at The Concept — English Language & Literature Academy. Enter the one-time password below to complete your login:';
 
   const html = `
     <div style="font-family: Georgia, serif; background:#FBF8F2; padding:32px 16px; color:#2B1F21;">
@@ -185,7 +189,10 @@ export async function sendOtpEmail({ to, name, otp, purpose = 'login' }) {
   `;
 
   const text = `${heading}\n\nDear ${name || 'Student'},\n\n${intro}\n\nOTP: ${otp}\n\nValid for 10 minutes. Do not share this code.\n\n— THE CONCEPT, Medinipur`;
-  const subject = `${otp} — THE CONCEPT Verification OTP`;
+  const subject =
+    purpose === 'reset'
+      ? `${otp} — The Concept Password Reset OTP`
+      : `${otp} — The Concept Verification OTP`;
 
   // 1. Preferred: Gmail API over HTTPS (port 443 — works on Render free tier!)
   if (isGmailApiConfigured()) {

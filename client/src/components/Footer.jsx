@@ -1,8 +1,13 @@
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, Clock } from 'lucide-react';
+import { FacebookIcon, InstagramIcon } from './SocialIcons.jsx';
 import { SITE } from '../config/site.js';
+import { useSiteSettings } from '../context/SiteSettingsContext.jsx';
 
 export default function Footer() {
+  const { settings } = useSiteSettings();
+  const hasSocials = Boolean(settings.facebookUrl || settings.instagramUrl);
+
   return (
     <footer className="bg-navy-deep text-slate-300 border-t-4 border-gold">
       <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 pt-10 pb-24 sm:py-12">
@@ -24,9 +29,37 @@ export default function Footer() {
             </div>
             <p className="text-xs leading-relaxed text-slate-400">
               Dedicated to conceptual clarity, systematic instruction, and disciplined practice in
-              English Language &amp; Literature in Medinipur, West Bengal.
+              English Language &amp; Literature in {settings.location}.
             </p>
             <p className="font-display italic text-xs text-gold-light">{SITE.motto}</p>
+
+            {/* Social Media Icons (only shown if URLs are configured in Admin Panel) */}
+            {hasSocials && (
+              <div className="flex items-center gap-2.5 pt-2">
+                {settings.facebookUrl && (
+                  <a
+                    href={settings.facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Follow THE CONCEPT on Facebook"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 border border-white/15 text-white hover:bg-[#1877F2] hover:border-[#1877F2] transition-all hover:-translate-y-0.5 shadow-sm"
+                  >
+                    <FacebookIcon className="h-4 w-4" />
+                  </a>
+                )}
+                {settings.instagramUrl && (
+                  <a
+                    href={settings.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Follow THE CONCEPT on Instagram"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 border border-white/15 text-white hover:bg-gradient-to-tr hover:from-[#F58529] hover:via-[#DD2A7B] hover:to-[#8134AF] hover:border-transparent transition-all hover:-translate-y-0.5 shadow-sm"
+                  >
+                    <InstagramIcon className="h-4 w-4" />
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Public Pages */}
@@ -67,23 +100,23 @@ export default function Footer() {
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li className="flex items-start gap-2">
                 <MapPin className="h-4 w-4 text-gold-light shrink-0 mt-0.5" />
-                <span>{SITE.location}</span>
+                <span>{settings.location}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-gold-light shrink-0" />
-                <a href={`tel:${SITE.phoneDisplay.replace(/\s+/g, '')}`} className="hover:text-white">
-                  {SITE.phoneDisplay}
+                <a href={`tel:${settings.phoneDisplay.replace(/\s+/g, '')}`} className="hover:text-white">
+                  {settings.phoneDisplay}
                 </a>
               </li>
               <li className="flex items-center gap-2 min-w-0">
                 <Mail className="h-4 w-4 text-gold-light shrink-0" />
-                <a href={`mailto:${SITE.email}`} className="hover:text-white break-all">
-                  {SITE.email}
+                <a href={`mailto:${settings.email}`} className="hover:text-white break-all">
+                  {settings.email}
                 </a>
               </li>
               <li className="flex items-start gap-2">
                 <Clock className="h-4 w-4 text-gold-light shrink-0 mt-0.5" />
-                <span>{SITE.hours}</span>
+                <span>{settings.hours}</span>
               </li>
             </ul>
           </div>

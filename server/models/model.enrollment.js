@@ -21,6 +21,16 @@ const enrollmentSchema = new mongoose.Schema(
       default: '',
       maxlength: 200,
     },
+    amountPaid: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    listedPrice: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
     grantedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

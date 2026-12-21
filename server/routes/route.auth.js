@@ -1,14 +1,17 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
+  forgotPassword,
   getMe,
   loginStepOne,
   logout,
   registerStudent,
   resendOtp,
+  resetPassword,
+  updateAdminCredentials,
   verifyOtp,
 } from '../controllers/controller.auth.js';
-import { requireAuth } from '../middleware/middleware.auth.js';
+import { requireAdmin, requireAuth } from '../middleware/middleware.auth.js';
 
 const router = Router();
 
@@ -24,6 +27,9 @@ router.post('/register', authLimiter, registerStudent);
 router.post('/login', authLimiter, loginStepOne);
 router.post('/verify-otp', authLimiter, verifyOtp);
 router.post('/resend-otp', authLimiter, resendOtp);
+router.post('/forgot-password', authLimiter, forgotPassword);
+router.post('/reset-password', authLimiter, resetPassword);
+router.put('/admin/credentials', requireAuth, requireAdmin, updateAdminCredentials);
 router.get('/me', requireAuth, getMe);
 router.post('/logout', logout);
 

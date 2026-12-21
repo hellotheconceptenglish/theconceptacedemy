@@ -98,7 +98,7 @@ export default function MockTestsPage() {
               <p className="text-xs sm:text-sm text-slate-600">
                 {user
                   ? 'Open your Student Dashboard to read full mock test PDFs and see your highlighted personal score.'
-                  : 'Sign in with your Email ID & OTP to open full mock test PDFs and see your highlighted personal score.'}
+                  : 'Sign in with your Email ID & Password to open full mock test PDFs and see your highlighted personal score.'}
               </p>
             </div>
           </div>

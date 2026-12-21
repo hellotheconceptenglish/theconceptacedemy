@@ -65,6 +65,17 @@ const courseSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    thumbnailUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    thumbnailPublicId: {
+      type: String,
+      trim: true,
+      default: '',
+      select: false,
+    },
     isPublished: {
       type: Boolean,
       default: true,

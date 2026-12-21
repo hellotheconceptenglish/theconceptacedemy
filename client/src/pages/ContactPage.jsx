@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { Clock, Mail, MapPin, Phone } from 'lucide-react';
 import Seo from '../components/Seo.jsx';
 import PageHero from '../components/PageHero.jsx';
-import { SITE, buildWhatsAppUrl } from '../config/site.js';
+import { FacebookIcon, InstagramIcon, WhatsAppIcon } from '../components/SocialIcons.jsx';
+import { buildWhatsAppUrl } from '../config/site.js';
+import { useSiteSettings } from '../context/SiteSettingsContext.jsx';
 
 export default function ContactPage() {
+  const { settings } = useSiteSettings();
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
 
   function handleSubmit(e) {
@@ -18,18 +21,20 @@ export default function ContactPage() {
     ]
       .filter(Boolean)
       .join('\n');
-    window.open(buildWhatsAppUrl(msg), '_blank', 'noopener,noreferrer');
+    window.open(buildWhatsAppUrl(msg, settings.whatsappNumber), '_blank', 'noopener,noreferrer');
   }
+
+  const hasSocials = Boolean(settings.facebookUrl || settings.instagramUrl);
 
   return (
     <>
       <Seo
         title="Contact Us"
-        description="Contact THE CONCEPT — English Language & Literature Academy in Medinipur, West Bengal. Phone, email, address, and WhatsApp enquiry."
+        description={`Contact THE CONCEPT — English Language & Literature Academy in ${settings.location}. Phone, email, address, and WhatsApp enquiry.`}
       />
       <PageHero
         breadcrumb="Contact Us"
-        eyebrow="Medinipur Centre"
+        eyebrow={settings.location}
         title="Get in Touch With THE CONCEPT"
         description="Reach out directly for batch schedules, manual course purchases, portal activation, or general academic enquiries."
         image="/images/hero-academy.jpg"
@@ -41,25 +46,25 @@ export default function ContactPage() {
             {
               icon: Phone,
               label: 'Phone & WhatsApp',
-              value: SITE.phoneDisplay,
-              href: `tel:${SITE.phoneDisplay.replace(/\s+/g, '')}`,
+              value: settings.phoneDisplay,
+              href: `tel:${settings.phoneDisplay.replace(/\s+/g, '')}`,
             },
             {
               icon: Mail,
               label: 'Email',
-              value: SITE.email,
-              href: `mailto:${SITE.email}`,
+              value: settings.email,
+              href: `mailto:${settings.email}`,
             },
             {
               icon: MapPin,
               label: 'Location',
-              value: SITE.address,
+              value: settings.address,
               href: null,
             },
             {
               icon: Clock,
               label: 'Timings',
-              value: SITE.hours,
+              value: settings.hours,
               href: null,
             },
           ].map(({ icon: Icon, label, value, href }) => (
@@ -67,14 +72,14 @@ export default function ContactPage() {
               <div className="h-10 w-10 shrink-0 rounded-md bg-parchment flex items-center justify-center text-navy">
                 <Icon className="h-5 w-5 text-gold" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   {label}
                 </p>
                 {href ? (
                   <a
                     href={href}
-                    className="mt-1 block text-sm font-semibold text-navy hover:text-gold transition-colors"
+                    className="mt-1 block text-sm font-semibold text-navy hover:text-gold transition-colors break-all"
                   >
                     {value}
                   </a>
@@ -84,6 +89,38 @@ export default function ContactPage() {
               </div>
             </div>
           ))}
+
+          {hasSocials && (
+            <div className="rounded-lg border border-line bg-white p-5 space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Connect With Us
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {settings.facebookUrl && (
+                  <a
+                    href={settings.facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#1877F2] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 transition-opacity"
+                  >
+                    <FacebookIcon className="h-4 w-4" />
+                    <span>Facebook</span>
+                  </a>
+                )}
+                {settings.instagramUrl && (
+                  <a
+                    href={settings.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#F58529] via-[#DD2A7B] to-[#8134AF] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 transition-opacity"
+                  >
+                    <InstagramIcon className="h-4 w-4" />
+                    <span>Instagram</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-7">
@@ -148,7 +185,7 @@ export default function ContactPage() {
               type="submit"
               className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-emerald-wa px-4 py-3 text-sm font-semibold text-white hover:bg-[#16593e] transition-colors"
             >
-              <MessageCircle className="h-4 w-4" />
+              <WhatsAppIcon className="h-4 w-4" />
               <span>Send Message on WhatsApp</span>
             </button>
           </form>

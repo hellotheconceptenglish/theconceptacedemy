@@ -4,9 +4,12 @@ import {
   ArrowRight,
   Bell,
   BookOpen,
+  Calendar,
   ClipboardCheck,
   Eye,
+  FileQuestion,
   FileText,
+  Film,
   Layers,
   LayoutDashboard,
   Link2,
@@ -26,6 +29,10 @@ import CourseBookCover from '../components/CourseBookCover.jsx';
 import IncludedMaterialsList from '../components/IncludedMaterialsList.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import PdfReaderModal from '../components/PdfReaderModal.jsx';
+import VideoCoursesSection from '../components/VideoCoursesSection.jsx';
+import VideoPlayerModal from '../components/VideoPlayerModal.jsx';
+import StudentOnlineTestsTab from '../components/StudentOnlineTestsTab.jsx';
+import StudentAttendanceTab from '../components/StudentAttendanceTab.jsx';
 import { CardSkeletonGrid, ListSkeleton } from '../components/Skeletons.jsx';
 import { apiRequest, formatDate } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -35,9 +42,13 @@ export default function StudentDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState('overview'); // 'overview' | 'courses' | 'materials' | 'tests' | 'announcements' | 'profile'
+  const [tab, setTab] = useState('overview'); // 'overview' | 'courses' | 'materials' | 'online-tests' | 'tests' | 'attendance' | 'announcements' | 'profile'
   const [courses, setCourses] = useState([]);
   const [materials, setMaterials] = useState([]);
+  const [videoCatalog, setVideoCatalog] = useState({ chapters: [], standaloneVideos: [] });
+  const [videoModal, setVideoModal] = useState(null);
+  const [onlineTests, setOnlineTests] = useState([]);
+  const [attendance, setAttendance] = useState(null);
   const [tests, setTests] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,14 +61,23 @@ export default function StudentDashboard() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [cData, mData, tData, aData] = await Promise.all([
+      const [cData, mData, vData, otData, attData, tData, aData] = await Promise.all([
         apiRequest('/courses'),
         apiRequest('/materials'),
+        apiRequest('/videos/catalog'),
+        apiRequest('/online-tests/my'),
+        apiRequest('/admin/my-attendance'),
         apiRequest('/tests'),
         apiRequest('/announcements?limit=50'),
       ]);
       setCourses(cData.courses || []);
       setMaterials(mData.materials || []);
+      setVideoCatalog({
+        chapters: vData.chapters || [],
+        standaloneVideos: vData.standaloneVideos || [],
+      });
+      setOnlineTests(otData.tests || []);
+      setAttendance(attData || null);
       setTests(tData.tests || []);
       setAnnouncements(aData.announcements || []);
     } catch {
@@ -106,12 +126,39 @@ export default function StudentDashboard() {
     return announcements.filter((a) => a.category === annCategory);
   }, [announcements, annCategory]);
 
+  const publishedOnlineTests = useMemo(
+    () => onlineTests.filter((t) => t.myStatus === 'published' && t.publishedResult),
+    [onlineTests]
+  );
+  const submittedOnlineCount = useMemo(
+    () => onlineTests.filter((t) => t.myStatus === 'submitted' || t.myStatus === 'published').length,
+    [onlineTests]
+  );
+  const liveOrUpcomingTest = useMemo(
+    () =>
+      onlineTests.find(
+        (t) =>
+          t.myStatus === 'available' ||
+          t.myStatus === 'in_progress' ||
+          t.myStatus === 'upcoming'
+      ) || null,
+    [onlineTests]
+  );
+  const avgOnlinePercent = useMemo(() => {
+    if (!publishedOnlineTests.length) return bestPercentage;
+    const sum = publishedOnlineTests.reduce(
+      (acc, t) => acc + (t.publishedResult.percentage || 0),
+      0
+    );
+    return Math.round(sum / publishedOnlineTests.length);
+  }, [publishedOnlineTests, bestPercentage]);
+
   const navItems = [
     {
       id: 'overview',
       label: 'Overview',
       icon: LayoutDashboard,
-      description: 'Home & quick stats',
+      description: 'Home & overall progress',
     },
     {
       id: 'courses',
@@ -128,11 +175,35 @@ export default function StudentDashboard() {
       description: `${materials.filter((m) => m.hasAccess).length} accessible`,
     },
     {
+      id: 'videos',
+      label: 'Video Courses',
+      icon: Film,
+      badge: videoCatalog.chapters.length + videoCatalog.standaloneVideos.length,
+      description: 'Protected video lectures',
+    },
+    {
+      id: 'online-tests',
+      label: 'Live Online Tests',
+      icon: FileQuestion,
+      badge: onlineTests.length,
+      description: 'Timed tests & results',
+    },
+    {
       id: 'tests',
-      label: 'Mock Tests',
+      label: 'PDF Mock Tests',
       icon: ClipboardCheck,
       badge: tests.length,
       description: 'Papers & marks',
+    },
+    {
+      id: 'attendance',
+      label: 'Attendance',
+      icon: Calendar,
+      badge:
+        attendance?.summary?.percentage !== null && attendance?.summary?.percentage !== undefined
+          ? `${attendance.summary.percentage}%`
+          : undefined,
+      description: 'Daily roll call log',
     },
     {
       id: 'announcements',
@@ -162,9 +233,21 @@ export default function StudentDashboard() {
       title: 'Study Materials',
       subtitle: 'Free and unlocked standalone or course-linked notes and worksheets',
     },
+    videos: {
+      title: 'Video Courses & Lectures',
+      subtitle: 'Watch chapter-wise video courses & standalone lectures directly on the site',
+    },
+    'online-tests': {
+      title: 'Live Online Timed Tests',
+      subtitle: 'Attempt scheduled tests and view published marks & teacher feedback',
+    },
     tests: {
-      title: 'Weekly Mock Tests & Performance',
+      title: 'PDF Mock Tests & Performance',
       subtitle: 'View question papers, answer sheets, and published class rankings',
+    },
+    attendance: {
+      title: 'My Attendance Record',
+      subtitle: 'Track your daily class attendance and overall percentage',
     },
     announcements: {
       title: 'Academy Notice Board',
@@ -274,35 +357,46 @@ export default function StudentDashboard() {
               </div>
             </div>
 
-            {/* 4 KPI Cards */}
+            {/* 4 Progress KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 {
                   label: 'Unlocked Courses',
                   value: loading ? '—' : unlockedCourses.length,
-                  sub: 'Ready to read',
+                  sub: `${materials.filter((m) => m.hasAccess).length} materials open`,
                   icon: Unlock,
                   tone: 'bg-emerald-50 text-emerald-wa',
                 },
                 {
-                  label: 'Total Library',
-                  value: loading ? '—' : courses.length,
-                  sub: 'Published editions',
-                  icon: BookOpen,
+                  label: 'Online Tests Done',
+                  value: loading ? '—' : `${submittedOnlineCount} / ${onlineTests.length}`,
+                  sub: `${publishedOnlineTests.length} marks published`,
+                  icon: FileQuestion,
                   tone: 'bg-navy/8 text-navy',
                 },
                 {
-                  label: 'Mock Tests',
-                  value: loading ? '—' : tests.length,
-                  sub: 'Papers & answer keys',
-                  icon: ClipboardCheck,
+                  label: 'Average Score',
+                  value: loading ? '—' : avgOnlinePercent !== null ? `${avgOnlinePercent}%` : '—',
+                  sub: publishedOnlineTests.length
+                    ? `Across ${publishedOnlineTests.length} published test(s)`
+                    : myMatchedTests.length
+                      ? `${myMatchedTests.length} PDF test(s) matched`
+                      : 'Awaiting published marks',
+                  icon: Trophy,
                   tone: 'bg-amber-50 text-gold',
                 },
                 {
-                  label: 'Best Score',
-                  value: loading ? '—' : bestPercentage !== null ? `${bestPercentage}%` : '—',
-                  sub: myMatchedTests.length ? `${myMatchedTests.length} test(s) matched` : 'No scores matched yet',
-                  icon: Trophy,
+                  label: 'Attendance Rate',
+                  value:
+                    loading
+                      ? '—'
+                      : attendance?.summary?.percentage !== null && attendance?.summary?.percentage !== undefined
+                        ? `${attendance.summary.percentage}%`
+                        : '—',
+                  sub: attendance?.summary?.total
+                    ? `${attendance.summary.present + attendance.summary.late} of ${attendance.summary.total} classes`
+                    : 'No attendance marked yet',
+                  icon: Calendar,
                   tone: 'bg-rose-50 text-burgundy',
                 },
               ].map(({ label, value, sub, icon: Icon, tone }) => (
@@ -323,6 +417,40 @@ export default function StudentDashboard() {
                 </div>
               ))}
             </div>
+
+            {/* Live / Upcoming Online Test Banner */}
+            {liveOrUpcomingTest && (
+              <div className="rounded-2xl border-2 border-gold bg-white p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy text-gold-light">
+                    <FileQuestion className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10.5px] font-bold uppercase tracking-wider text-gold">
+                      {liveOrUpcomingTest.myStatus === 'available' || liveOrUpcomingTest.myStatus === 'in_progress'
+                        ? 'Live Online Test Ready'
+                        : 'Upcoming Scheduled Test'}
+                    </p>
+                    <p className="font-display text-base font-bold text-navy">
+                      {liveOrUpcomingTest.title}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Starts {new Date(liveOrUpcomingTest.startTime).toLocaleString('en-IN')} &bull;{' '}
+                      {liveOrUpcomingTest.durationMinutes} min &bull; {liveOrUpcomingTest.totalMarks} marks
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab('online-tests')}
+                  className="rounded-lg bg-emerald-wa px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#146340]"
+                >
+                  {liveOrUpcomingTest.myStatus === 'available' || liveOrUpcomingTest.myStatus === 'in_progress'
+                    ? 'Open & Attempt Test'
+                    : 'View Countdown'}
+                </button>
+              </div>
+            )}
 
             {/* Bottom Split: Continue Reading + Latest Notice */}
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
@@ -581,10 +709,20 @@ export default function StudentDashboard() {
                 {materials.map((m) => (
                   <article
                     key={m._id}
-                    className={`flex flex-col rounded-2xl border bg-white p-5 card-lift ${
+                    className={`flex flex-col rounded-2xl border bg-white overflow-hidden p-5 card-lift ${
                       m.hasAccess ? 'border-emerald-wa/40' : 'border-line'
                     }`}
                   >
+                    {m.thumbnailUrl && (
+                      <div className="-mx-5 -mt-5 mb-4 aspect-[16/9] overflow-hidden bg-navy-deep border-b border-line">
+                        <img
+                          src={m.thumbnailUrl}
+                          alt={m.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="rounded-full bg-parchment px-2.5 py-0.5 text-[11px] font-semibold text-navy">
                         {m.board}
@@ -687,6 +825,34 @@ export default function StudentDashboard() {
               </div>
             )}
           </div>
+        )}
+
+        {/* ================= VIDEO COURSES ================= */}
+        {tab === 'videos' && (
+          <div className="animate-fade-in">
+            <VideoCoursesSection
+              chapters={videoCatalog.chapters}
+              standaloneVideos={videoCatalog.standaloneVideos}
+              loading={loading}
+              user={user}
+              onPlayVideo={setVideoModal}
+            />
+          </div>
+        )}
+
+        {/* ================= LIVE ONLINE TIMED TESTS ================= */}
+        {tab === 'online-tests' && (
+          <StudentOnlineTestsTab
+            tests={onlineTests}
+            loading={loading}
+            userEmail={user?.email || ''}
+            onRefresh={loadAll}
+          />
+        )}
+
+        {/* ================= ATTENDANCE ================= */}
+        {tab === 'attendance' && (
+          <StudentAttendanceTab attendance={attendance} loading={loading} />
         )}
 
         {/* ================= MOCK TESTS ================= */}
@@ -957,7 +1123,7 @@ export default function StudentDashboard() {
                     </div>
                   </div>
                   <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-800">
-                    OTP Verified Student
+                    Email Verified Student
                   </span>
                 </div>
 
@@ -1006,6 +1172,13 @@ export default function StudentDashboard() {
         pageUrlBase={readerState?.pageUrlBase}
         course={readerState?.course}
         student={user}
+      />
+
+      <VideoPlayerModal
+        isOpen={Boolean(videoModal)}
+        videoId={videoModal?.id}
+        initialTitle={videoModal?.title || ''}
+        onClose={() => setVideoModal(null)}
       />
     </>
   );

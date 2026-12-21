@@ -1,3 +1,4 @@
+import fs from 'fs';
 import mongoose from 'mongoose';
 import { Course, COURSE_BOARDS } from '../models/model.course.js';
 import { StudyMaterial } from '../models/model.studyMaterial.js';
@@ -19,7 +20,17 @@ import {
   persistUploadedPdf,
   storedPdfExistsLocallyOrOnDrive,
 } from '../utils/util.storage.js';
-import { isValidEmail, normalizeEmail, sanitizeString } from '../utils/util.validators.js';
+import {
+  deleteImageFromCloudinaryQuietly,
+  isCloudinaryConfigured,
+  uploadImageToCloudinary,
+} from '../utils/util.cloudinary.js';
+import {
+  isValidEmail,
+  normalizeEmail,
+  parseFeeNumber,
+  sanitizeString,
+} from '../utils/util.validators.js';
 
 const BOARD_SET = new Set(COURSE_BOARDS);
 
@@ -282,20 +293,25 @@ export async function adminListMaterials(_req, res) {
 }
 
 export async function adminCreateMaterial(req, res) {
+  const pdfFile = req.files?.pdf?.[0] || req.file || null;
+  const thumbFile = req.files?.thumbnail?.[0] || null;
   try {
-    if (!req.file) {
+    if (!pdfFile) {
+      if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
       return res.status(400).json({ error: 'Please attach a PDF file for the study material.' });
     }
 
-    const filePath = resolveSafeStoragePath(MATERIALS_DIR, req.file.filename);
+    const filePath = resolveSafeStoragePath(MATERIALS_DIR, pdfFile.filename);
     if (!filePath || !verifyPdfMagicBytes(filePath)) {
-      deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+      deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+      if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
       return res.status(400).json({ error: 'Uploaded file is not a valid PDF document.' });
     }
 
     const title = sanitizeString(req.body?.title, 180);
     if (!title) {
-      deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+      deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+      if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
       return res.status(400).json({ error: 'Study material title is required.' });
     }
 
@@ -304,14 +320,16 @@ export async function adminCreateMaterial(req, res) {
     let linkedCourseDoc = null;
     if (linkedToCourse) {
       if (!mongoose.isValidObjectId(req.body?.courseId)) {
-        deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+        deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+        if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
         return res.status(400).json({ error: 'Please select a related course.' });
       }
       linkedCourseDoc = await Course.findById(req.body.courseId)
         .select('title board level feeLabel')
         .lean();
       if (!linkedCourseDoc) {
-        deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+        deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+        if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
         return res.status(404).json({ error: 'Selected course does not exist.' });
       }
       courseId = linkedCourseDoc._id;
@@ -321,7 +339,8 @@ export async function adminCreateMaterial(req, res) {
     try {
       totalPages = await getPdfPageCount(filePath);
     } catch {
-      deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+      deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+      if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
       return res.status(400).json({ error: 'Unable to read this PDF. Please upload a valid PDF.' });
     }
 
@@ -339,9 +358,29 @@ export async function adminCreateMaterial(req, res) {
 
     const storedRef = await persistUploadedPdf({
       bucket: 'materials',
-      localFilename: req.file.filename,
-      originalName: req.file.originalname,
+      localFilename: pdfFile.filename,
+      originalName: pdfFile.originalname,
     });
+
+    let thumbnailUrl = '';
+    let thumbnailPublicId = '';
+    if (thumbFile?.filename) {
+      const thumbPath = resolveSafeStoragePath(MATERIALS_DIR, thumbFile.filename);
+      try {
+        if (thumbPath && isCloudinaryConfigured()) {
+          const buf = await fs.promises.readFile(thumbPath);
+          const up = await uploadImageToCloudinary({
+            buffer: buf,
+            mimeType: thumbFile.mimetype || 'image/jpeg',
+            folder: 'the-concept/study-materials',
+          });
+          thumbnailUrl = up.url;
+          thumbnailPublicId = up.publicId;
+        }
+      } finally {
+        deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
+      }
+    }
 
     const material = await StudyMaterial.create({
       title,
@@ -353,8 +392,10 @@ export async function adminCreateMaterial(req, res) {
       previewPages,
       totalPages,
       pdfFilename: storedRef,
-      originalFilename: sanitizeString(req.file.originalname, 180) || 'study-material.pdf',
-      fileSizeBytes: req.file.size || 0,
+      originalFilename: sanitizeString(pdfFile.originalname, 180) || 'study-material.pdf',
+      fileSizeBytes: pdfFile.size || 0,
+      thumbnailUrl,
+      thumbnailPublicId,
       linkedToCourse,
       courseId,
       isPublished: parseBool(req.body?.isPublished, true),
@@ -363,6 +404,7 @@ export async function adminCreateMaterial(req, res) {
 
     const clean = material.toObject();
     delete clean.pdfFilename;
+    delete clean.thumbnailPublicId;
     return res.status(201).json({
       material: {
         ...clean,
@@ -372,47 +414,71 @@ export async function adminCreateMaterial(req, res) {
       },
     });
   } catch (err) {
-    if (req.file?.filename) {
-      deleteFileQuietly(MATERIALS_DIR, req.file.filename);
-    }
+    if (pdfFile?.filename) deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+    if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
     console.error('[MATERIALS create]', err);
-    return res.status(500).json({ error: 'Failed to publish study material.' });
+    return res.status(500).json({ error: err.message || 'Failed to publish study material.' });
   }
 }
 
 export async function adminUpdateMaterial(req, res) {
+  const pdfFile = req.files?.pdf?.[0] || req.file || null;
+  const thumbFile = req.files?.thumbnail?.[0] || null;
   try {
-    const material = await StudyMaterial.findById(req.params.id).select('+pdfFilename');
+    const material = await StudyMaterial.findById(req.params.id).select('+pdfFilename +thumbnailPublicId');
     if (!material) {
-      if (req.file?.filename) deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+      if (pdfFile?.filename) deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+      if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
       return res.status(404).json({ error: 'Study material not found.' });
     }
 
-    if (req.file) {
-      const newPath = resolveSafeStoragePath(MATERIALS_DIR, req.file.filename);
+    if (pdfFile) {
+      const newPath = resolveSafeStoragePath(MATERIALS_DIR, pdfFile.filename);
       if (!newPath || !verifyPdfMagicBytes(newPath)) {
-        deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+        deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+        if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
         return res.status(400).json({ error: 'Replacement file is not a valid PDF.' });
       }
       let newPages = 1;
       try {
         newPages = await getPdfPageCount(newPath);
       } catch {
-        deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+        deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+        if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
         return res.status(400).json({ error: 'Unable to read the replacement PDF.' });
       }
       const oldRef = material.pdfFilename;
       const newRef = await persistUploadedPdf({
         bucket: 'materials',
-        localFilename: req.file.filename,
-        originalName: req.file.originalname,
+        localFilename: pdfFile.filename,
+        originalName: pdfFile.originalname,
       });
       material.pdfFilename = newRef;
-      material.originalFilename = sanitizeString(req.file.originalname, 180) || 'study-material.pdf';
-      material.fileSizeBytes = req.file.size || 0;
+      material.originalFilename = sanitizeString(pdfFile.originalname, 180) || 'study-material.pdf';
+      material.fileSizeBytes = pdfFile.size || 0;
       material.totalPages = newPages;
       evictStoredPdfCache({ bucket: 'materials', ref: oldRef });
       await deleteStoredPdfQuietly({ bucket: 'materials', ref: oldRef });
+    }
+
+    if (thumbFile?.filename) {
+      const thumbPath = resolveSafeStoragePath(MATERIALS_DIR, thumbFile.filename);
+      try {
+        if (thumbPath && isCloudinaryConfigured()) {
+          const prevThumbId = material.thumbnailPublicId;
+          const buf = await fs.promises.readFile(thumbPath);
+          const up = await uploadImageToCloudinary({
+            buffer: buf,
+            mimeType: thumbFile.mimetype || 'image/jpeg',
+            folder: 'the-concept/study-materials',
+          });
+          material.thumbnailUrl = up.url;
+          material.thumbnailPublicId = up.publicId;
+          if (prevThumbId) deleteImageFromCloudinaryQuietly(prevThumbId);
+        }
+      } finally {
+        deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
+      }
     }
 
     if (req.body?.title !== undefined) {
@@ -475,6 +541,7 @@ export async function adminUpdateMaterial(req, res) {
     const enrolledCount = await MaterialEnrollment.countDocuments({ materialId: material._id });
     const clean = material.toObject();
     delete clean.pdfFilename;
+    delete clean.thumbnailPublicId;
     return res.status(200).json({
       material: {
         ...clean,
@@ -484,20 +551,22 @@ export async function adminUpdateMaterial(req, res) {
       },
     });
   } catch (err) {
-    if (req.file?.filename) deleteFileQuietly(MATERIALS_DIR, req.file.filename);
+    if (pdfFile?.filename) deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+    if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
     console.error('[MATERIALS update]', err);
-    return res.status(500).json({ error: 'Failed to update study material.' });
+    return res.status(500).json({ error: err.message || 'Failed to update study material.' });
   }
 }
 
 export async function adminDeleteMaterial(req, res) {
   try {
-    const material = await StudyMaterial.findById(req.params.id).select('+pdfFilename');
+    const material = await StudyMaterial.findById(req.params.id).select('+pdfFilename +thumbnailPublicId');
     if (!material) {
       return res.status(404).json({ error: 'Study material not found.' });
     }
     evictStoredPdfCache({ bucket: 'materials', ref: material.pdfFilename });
     await deleteStoredPdfQuietly({ bucket: 'materials', ref: material.pdfFilename });
+    if (material.thumbnailPublicId) deleteImageFromCloudinaryQuietly(material.thumbnailPublicId);
     await MaterialEnrollment.deleteMany({ materialId: material._id });
     await material.deleteOne();
     return res.status(200).json({ message: 'Study material and its access grants were removed.' });
@@ -541,6 +610,7 @@ export async function adminGrantMaterialAccess(req, res) {
     const email = normalizeEmail(req.body?.email);
     const materialId = req.body?.materialId;
     const note = sanitizeString(req.body?.note, 200);
+    const rawAmountPaid = req.body?.amountPaid;
 
     if (!isValidEmail(email)) {
       return res.status(400).json({ error: 'Please enter a valid student email ID.' });
@@ -566,10 +636,22 @@ export async function adminGrantMaterialAccess(req, res) {
       });
     }
 
+    const listedPrice = parseFeeNumber(material.feeLabel);
+    let amountPaid = null;
+    if (rawAmountPaid !== undefined && rawAmountPaid !== null && String(rawAmountPaid).trim() !== '') {
+      const parsed = Number(rawAmountPaid);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return res.status(400).json({ error: 'Amount paid must be a valid non-negative number.' });
+      }
+      amountPaid = Math.round(parsed * 100) / 100;
+    }
+
     const grant = await MaterialEnrollment.create({
       email,
       materialId,
       note,
+      amountPaid,
+      listedPrice,
       grantedBy: req.user._id,
       grantedAt: new Date(),
     });

@@ -10,8 +10,8 @@ export default function LoginPage() {
   const { user, setUser, loading } = useAuth();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState('login'); // 'login' | 'register'
-  const [step, setStep] = useState('credentials'); // 'credentials' | 'otp'
+  const [tab, setTab] = useState('login'); // 'login' | 'register' | 'forgot'
+  const [step, setStep] = useState('credentials'); // 'credentials' | 'otp' | 'reset'
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -27,6 +27,8 @@ export default function LoginPage() {
     studentClass: '',
   });
   const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [pendingEmail, setPendingEmail] = useState('');
 
   useEffect(() => {
@@ -96,6 +98,58 @@ export default function LoginPage() {
     }
   }
 
+  async function handleForgotSendOtp(e) {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+    setBusy(true);
+    try {
+      const data = await apiRequest('/auth/forgot-password', {
+        method: 'POST',
+        body: { email: form.email },
+      });
+      setPendingEmail(data.email || form.email.trim().toLowerCase());
+      setDeliveredVia(data.deliveredVia || 'gmail-api');
+      setInfo(data.message || 'A 6-digit reset OTP has been sent to your email.');
+      setOtp('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setStep('reset');
+      setCooldown(30);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResetSubmit(e) {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+    if (newPassword !== confirmPassword) {
+      setError('New password and confirmation do not match.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const data = await apiRequest('/auth/reset-password', {
+        method: 'POST',
+        body: {
+          email: pendingEmail,
+          otp: otp.trim(),
+          newPassword,
+        },
+      });
+      setUser(data.user);
+      navigate('/student', { replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleResend() {
     if (cooldown > 0) return;
     setError('');
@@ -106,7 +160,7 @@ export default function LoginPage() {
         method: 'POST',
         body: { email: pendingEmail },
       });
-      setDeliveredVia(data.deliveredVia || 'smtp');
+      setDeliveredVia(data.deliveredVia || 'gmail-api');
       setInfo(data.message);
       setCooldown(30);
     } catch (err) {
@@ -116,39 +170,51 @@ export default function LoginPage() {
     }
   }
 
+  const headerTitle =
+    step === 'otp'
+      ? 'Verify Email OTP'
+      : step === 'reset'
+        ? 'Create New Password'
+        : tab === 'forgot'
+          ? 'Forgot Password'
+          : tab === 'login'
+            ? 'Student Sign In'
+            : 'Create Student Account';
+
+  const headerSub =
+    step === 'otp'
+      ? `Enter the 6-digit code sent to ${pendingEmail}`
+      : step === 'reset'
+        ? `Enter the OTP sent to ${pendingEmail} and choose a new password`
+        : tab === 'forgot'
+          ? 'We will email a 6-digit OTP so you can safely reset your password'
+          : tab === 'register'
+            ? 'We will send a one-time OTP to confirm your new student account'
+            : 'Sign in directly with your Email ID and Password';
+
   return (
     <>
       <Seo
         title="Student Login"
-        description="Sign in to THE CONCEPT Student Portal using Email ID, Password, and Email OTP verification."
+        description="Sign in with your Email ID and Password, create a verified student account, or reset your password via Email OTP."
       />
       <div className="mx-auto max-w-lg px-4 py-12 sm:py-16">
         <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden animate-fade-in">
           <div className="bg-navy-mesh px-6 py-6 text-white text-center border-b-4 border-gold">
             <img
               src="/images/the-concept-logo.jpg"
-              alt="THE CONCEPT Academy logo"
+              alt="The Concept Academy logo"
               className="mx-auto mb-3 h-16 w-16 rounded-full object-cover ring-2 ring-gold-light/70 shadow-lg"
             />
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-light">
               {SITE.name} Portal
             </p>
-            <h1 className="mt-1 font-display text-2xl font-bold">
-              {step === 'otp'
-                ? 'Verify Email OTP'
-                : tab === 'login'
-                  ? 'Student Sign In'
-                  : 'Create Student Account'}
-            </h1>
-            <p className="mt-1 text-xs text-slate-300">
-              {step === 'otp'
-                ? `Enter the 6-digit code sent to ${pendingEmail}`
-                : 'Secured with Email ID, Password & One-Time Password (OTP)'}
-            </p>
+            <h1 className="mt-1 font-display text-2xl font-bold">{headerTitle}</h1>
+            <p className="mt-1 text-xs text-slate-300">{headerSub}</p>
           </div>
 
           <div className="p-6 sm:p-8 space-y-5">
-            {step === 'credentials' && (
+            {step === 'credentials' && tab !== 'forgot' && (
               <div className="grid grid-cols-2 gap-1 rounded-lg bg-parchment p-1">
                 <button
                   type="button"
@@ -197,7 +263,49 @@ export default function LoginPage() {
               </div>
             )}
 
-            {step === 'credentials' ? (
+            {step === 'credentials' && tab === 'forgot' && (
+              <form onSubmit={handleForgotSendOtp} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Registered Email ID *
+                  </label>
+                  <div className="relative">
+                    <Mail className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      placeholder="you@example.com"
+                      className="w-full rounded-md border border-line bg-paper pl-9 pr-3 py-2.5 text-sm focus:border-navy focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-navy-soft transition-colors disabled:opacity-60"
+                >
+                  <KeyRound className="h-4 w-4 text-gold-light" />
+                  <span>{busy ? 'Sending Reset OTP...' : 'Send Reset OTP'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('login');
+                    setError('');
+                    setInfo('');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-navy"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Back to Sign In</span>
+                </button>
+              </form>
+            )}
+
+            {step === 'credentials' && tab !== 'forgot' && (
               <form onSubmit={handleCredentialsSubmit} className="space-y-4">
                 {tab === 'register' && (
                   <>
@@ -278,9 +386,24 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Password *
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Password *
+                    </label>
+                    {tab === 'login' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTab('forgot');
+                          setError('');
+                          setInfo('');
+                        }}
+                        className="text-[11px] font-semibold text-navy hover:text-gold transition-colors"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
                   <div className="relative">
                     <KeyRound className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
                     <input
@@ -308,14 +431,18 @@ export default function LoginPage() {
                   )}
                   <span>
                     {busy
-                      ? 'Sending OTP...'
+                      ? tab === 'register'
+                        ? 'Sending OTP...'
+                        : 'Signing In...'
                       : tab === 'register'
-                        ? 'Send Verification OTP'
-                        : 'Continue & Send OTP'}
+                        ? 'Create Account & Send OTP'
+                        : 'Sign In'}
                   </span>
                 </button>
               </form>
-            ) : (
+            )}
+
+            {step === 'otp' && (
               <form onSubmit={handleVerifyOtp} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5 text-center">
@@ -355,6 +482,89 @@ export default function LoginPage() {
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     <span>Change Email</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cooldown > 0 || busy}
+                    onClick={handleResend}
+                    className="inline-flex items-center gap-1 font-semibold text-navy hover:text-gold disabled:text-slate-400"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {step === 'reset' && (
+              <form onSubmit={handleResetSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 text-center">
+                    Enter 6-Digit Reset OTP
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    pattern="\d{6}"
+                    required
+                    autoFocus
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="••••••"
+                    className="w-full rounded-md border-2 border-navy/30 bg-paper px-4 py-3 text-center font-mono text-2xl font-bold tracking-[0.5em] text-navy focus:border-navy focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    New Password *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
+                    className="w-full rounded-md border border-line bg-paper px-3 py-2.5 text-sm focus:border-navy focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Confirm New Password *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    className="w-full rounded-md border border-line bg-paper px-3 py-2.5 text-sm focus:border-navy focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || otp.length !== 6}
+                  className="w-full rounded-md bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-navy-soft transition-colors disabled:opacity-60"
+                >
+                  {busy ? 'Saving Password...' : 'Save New Password & Sign In'}
+                </button>
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('credentials');
+                      setTab('login');
+                      setError('');
+                      setInfo('');
+                    }}
+                    className="inline-flex items-center gap-1 text-slate-600 hover:text-navy"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back to Sign In</span>
                   </button>
                   <button
                     type="button"
