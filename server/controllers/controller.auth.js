@@ -8,10 +8,12 @@ import {
 } from '../middleware/middleware.auth.js';
 import { sendOtpEmail } from '../utils/util.mailer.js';
 import {
+  DEFAULT_ADMIN_RECOVERY_EMAIL,
   generateOtp,
   hashOtp,
   isValidAdminId,
   isValidEmail,
+  maskEmail,
   normalizeEmail,
   safeCompareHex,
   sanitizeString,
@@ -26,6 +28,9 @@ function publicUser(user, enrolledCount = 0) {
     id: String(user._id),
     name: user.name,
     email: user.email,
+    ...(user.role === 'admin'
+      ? { recoveryEmail: user.recoveryEmail || DEFAULT_ADMIN_RECOVERY_EMAIL }
+      : {}),
     role: user.role,
     phone: user.phone || '',
     board: user.board || '',
@@ -37,7 +42,7 @@ function publicUser(user, enrolledCount = 0) {
   };
 }
 
-async function issueAndEmailOtp(user, purpose) {
+async function issueAndEmailOtp(user, purpose, options = {}) {
   const otp = generateOtp();
   user.otpHash = hashOtp(user.email, otp);
   user.otpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
@@ -47,11 +52,35 @@ async function issueAndEmailOtp(user, purpose) {
   await user.save();
 
   return sendOtpEmail({
-    to: user.email,
+    to: options.to || user.email,
     name: user.name,
     otp,
     purpose,
+    adminId: options.adminId || '',
   });
+}
+
+async function findAdminForRecovery(rawAdminId, selectFields = '') {
+  const adminId = normalizeEmail(rawAdminId);
+  if (adminId) {
+    if (!isValidAdminId(adminId)) {
+      return { errorStatus: 400, error: 'Please enter a valid Admin ID or leave it blank.' };
+    }
+    const admin = await User.findOne({ email: adminId, role: 'admin' }).select(selectFields);
+    if (!admin) {
+      return { errorStatus: 404, error: 'No admin account found with this Admin ID.' };
+    }
+    return { admin };
+  }
+
+  const admins = await User.find({ role: 'admin' }).select(selectFields);
+  if (admins.length === 0) {
+    return { errorStatus: 404, error: 'No admin account found.' };
+  }
+  if (admins.length > 1) {
+    return { errorStatus: 400, error: 'Please enter your Admin ID to reset your password.' };
+  }
+  return { admin: admins[0] };
 }
 
 export async function registerStudent(req, res) {
@@ -495,6 +524,132 @@ export async function resetPassword(req, res) {
   }
 }
 
+export async function adminForgotPassword(req, res) {
+  try {
+    const rawAdminId = req.body?.adminId ?? req.body?.email ?? '';
+    const { admin, errorStatus, error } = await findAdminForRecovery(rawAdminId, '+otpLastSentAt');
+    if (error) {
+      return res.status(errorStatus).json({ error });
+    }
+
+    const recoveryEmail = normalizeEmail(admin.recoveryEmail || DEFAULT_ADMIN_RECOVERY_EMAIL);
+    if (!isValidEmail(recoveryEmail)) {
+      return res.status(400).json({
+        error: 'No valid recovery email is configured for this admin account.',
+      });
+    }
+
+    if (
+      admin.otpLastSentAt &&
+      Date.now() - admin.otpLastSentAt.getTime() < OTP_RESEND_COOLDOWN_MS
+    ) {
+      const waitSec = Math.ceil(
+        (OTP_RESEND_COOLDOWN_MS - (Date.now() - admin.otpLastSentAt.getTime())) / 1000
+      );
+      return res.status(429).json({
+        error: `Please wait ${waitSec}s before requesting another reset OTP.`,
+      });
+    }
+
+    const mailResult = await issueAndEmailOtp(admin, 'reset', {
+      to: recoveryEmail,
+      adminId: admin.email,
+    });
+    const maskedEmail = maskEmail(recoveryEmail);
+
+    return res.status(200).json({
+      maskedEmail,
+      deliveredVia: mailResult.deliveredVia,
+      message:
+        mailResult.deliveredVia === 'console'
+          ? `Reset OTP generated for ${maskedEmail} (dev mode — check the server console).`
+          : `A 6-digit password reset OTP has been sent to ${maskedEmail}.`,
+    });
+  } catch (err) {
+    console.error('[AUTH adminForgotPassword]', err);
+    return res.status(500).json({ error: 'Could not send admin reset OTP right now. Please try again.' });
+  }
+}
+
+export async function adminResetPassword(req, res) {
+  try {
+    const rawAdminId = req.body?.adminId ?? req.body?.email ?? '';
+    const otp = String(req.body?.otp || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ error: 'Please enter a valid 6-digit OTP.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+
+    const { admin, errorStatus, error } = await findAdminForRecovery(
+      rawAdminId,
+      '+otpHash +otpExpiresAt +otpAttempts +otpPurpose'
+    );
+    if (error) {
+      return res.status(errorStatus).json({ error });
+    }
+
+    if (!admin.otpHash || !admin.otpExpiresAt || admin.otpPurpose !== 'reset') {
+      return res.status(400).json({
+        error: 'No active password reset request found. Please request a new OTP.',
+      });
+    }
+
+    if (Date.now() > admin.otpExpiresAt.getTime()) {
+      admin.otpHash = null;
+      admin.otpExpiresAt = null;
+      admin.otpAttempts = 0;
+      admin.otpPurpose = null;
+      await admin.save();
+      return res.status(400).json({ error: 'This OTP has expired. Please request a new reset OTP.' });
+    }
+
+    if (admin.otpAttempts >= OTP_MAX_ATTEMPTS) {
+      admin.otpHash = null;
+      admin.otpExpiresAt = null;
+      admin.otpAttempts = 0;
+      admin.otpPurpose = null;
+      await admin.save();
+      return res.status(429).json({
+        error: 'Too many invalid attempts. Please request a fresh reset OTP.',
+      });
+    }
+
+    const candidateHash = hashOtp(admin.email, otp);
+    if (!safeCompareHex(candidateHash, admin.otpHash)) {
+      admin.otpAttempts += 1;
+      await admin.save();
+      const remaining = Math.max(0, OTP_MAX_ATTEMPTS - admin.otpAttempts);
+      return res.status(401).json({
+        error: `Incorrect OTP. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
+      });
+    }
+
+    admin.passwordHash = await bcrypt.hash(newPassword, 10);
+    admin.isEmailVerified = true;
+    admin.otpHash = null;
+    admin.otpExpiresAt = null;
+    admin.otpAttempts = 0;
+    admin.otpPurpose = null;
+    admin.lastLoginAt = new Date();
+    await admin.save();
+
+    const token = signAuthToken(admin);
+    setAuthCookie(res, token);
+
+    return res.status(200).json({
+      user: publicUser(admin, 0),
+      message: 'Admin password updated successfully! You are now signed in.',
+    });
+  } catch (err) {
+    console.error('[AUTH adminResetPassword]', err);
+    return res.status(500).json({ error: 'Could not reset admin password right now. Please try again.' });
+  }
+}
+
 export async function updateAdminCredentials(req, res) {
   try {
     if (!req.user || req.user.role !== 'admin') {
@@ -504,6 +659,8 @@ export async function updateAdminCredentials(req, res) {
     const currentPassword = String(req.body?.currentPassword || '');
     const newName = req.body?.name !== undefined ? sanitizeString(req.body.name, 120) : undefined;
     const rawNewId = String(req.body?.newAdminId ?? req.body?.newEmail ?? '').trim();
+    const hasRecoveryEmail = req.body?.recoveryEmail !== undefined;
+    const rawRecoveryEmail = hasRecoveryEmail ? normalizeEmail(req.body.recoveryEmail) : '';
     const newPassword = req.body?.newPassword !== undefined ? String(req.body.newPassword) : '';
 
     if (!currentPassword) {
@@ -545,6 +702,18 @@ export async function updateAdminCredentials(req, res) {
       }
     }
 
+    if (hasRecoveryEmail) {
+      if (!isValidEmail(rawRecoveryEmail)) {
+        return res.status(400).json({
+          error: 'Please enter a valid recovery email address.',
+        });
+      }
+      if (rawRecoveryEmail !== normalizeEmail(admin.recoveryEmail || '')) {
+        admin.recoveryEmail = rawRecoveryEmail;
+        changed = true;
+      }
+    }
+
     if (newPassword) {
       if (newPassword.length < 6) {
         return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
@@ -554,7 +723,9 @@ export async function updateAdminCredentials(req, res) {
     }
 
     if (!changed) {
-      return res.status(400).json({ error: 'Please provide a new name, Admin ID, or password to update.' });
+      return res.status(400).json({
+        error: 'Please provide a new name, Admin ID, recovery email, or password to update.',
+      });
     }
 
     await admin.save();

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
+  adminForgotPassword,
+  adminResetPassword,
   forgotPassword,
   getMe,
   loginStepOne,
@@ -29,6 +31,8 @@ router.post('/verify-otp', authLimiter, verifyOtp);
 router.post('/resend-otp', authLimiter, resendOtp);
 router.post('/forgot-password', authLimiter, forgotPassword);
 router.post('/reset-password', authLimiter, resetPassword);
+router.post('/admin/forgot-password', authLimiter, adminForgotPassword);
+router.post('/admin/reset-password', authLimiter, adminResetPassword);
 router.put('/admin/credentials', requireAuth, requireAdmin, updateAdminCredentials);
 router.get('/me', requireAuth, getMe);
 router.post('/logout', logout);

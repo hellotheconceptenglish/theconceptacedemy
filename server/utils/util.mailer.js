@@ -148,19 +148,29 @@ async function sendViaGmailApi({ from, to, subject, text, html }) {
   }
 }
 
-export async function sendOtpEmail({ to, name, otp, purpose = 'login' }) {
+export async function sendOtpEmail({ to, name, otp, purpose = 'login', adminId = '' }) {
   const heading =
     purpose === 'register'
       ? 'Verify Your Student Account'
       : purpose === 'reset'
-        ? 'Reset Your Password'
+        ? adminId
+          ? 'Reset Your Admin Password'
+          : 'Reset Your Password'
         : 'Your Login Verification Code';
   const intro =
     purpose === 'register'
       ? 'Thank you for registering with The Concept — English Language & Literature Academy. Enter the one-time password below to verify your email address:'
       : purpose === 'reset'
-        ? 'We received a request to reset your password at The Concept — English Language & Literature Academy. Enter the 6-digit OTP below to create a new password:'
+        ? adminId
+          ? 'We received a request to reset the Admin Portal password at The Concept — English Language & Literature Academy. Enter the 6-digit OTP below to create a new password:'
+          : 'We received a request to reset your password at The Concept — English Language & Literature Academy. Enter the 6-digit OTP below to create a new password:'
         : 'A sign-in request was received for your account at The Concept — English Language & Literature Academy. Enter the one-time password below to complete your login:';
+
+  const safeAdminId = adminId ? String(adminId).replace(/[<>]/g, '') : '';
+  const adminIdBlockHtml = safeAdminId
+    ? `<p style="font-family: Arial, sans-serif; font-size:13px; color:#3D2E30; margin:0 0 18px; background:#FBF8F2; border:1px solid #E3D7C5; border-radius:6px; padding:10px 14px;"><strong>Admin ID:</strong> <span style="font-family:'Courier New', monospace; color:#50090E;">${safeAdminId}</span></p>`
+    : '';
+  const adminIdLineText = safeAdminId ? `\nAdmin ID: ${safeAdminId}\n` : '';
 
   const html = `
     <div style="font-family: Georgia, serif; background:#FBF8F2; padding:32px 16px; color:#2B1F21;">
@@ -174,6 +184,7 @@ export async function sendOtpEmail({ to, name, otp, purpose = 'login' }) {
           <p style="font-family: Arial, sans-serif; font-size:14px; line-height:1.6; color:#3D2E30; margin:0 0 20px;">
             Dear ${name ? String(name).replace(/[<>]/g, '') : 'Student'},<br/><br/>${intro}
           </p>
+          ${adminIdBlockHtml}
           <div style="background:#F3ECE0; border:1px dashed #B68A3E; border-radius:6px; padding:18px; text-align:center; margin:0 0 20px;">
             <span style="font-family: 'Courier New', monospace; font-size:32px; font-weight:bold; letter-spacing:10px; color:#50090E;">${otp}</span>
           </div>
@@ -188,7 +199,7 @@ export async function sendOtpEmail({ to, name, otp, purpose = 'login' }) {
     </div>
   `;
 
-  const text = `${heading}\n\nDear ${name || 'Student'},\n\n${intro}\n\nOTP: ${otp}\n\nValid for 10 minutes. Do not share this code.\n\n— THE CONCEPT, Medinipur`;
+  const text = `${heading}\n\nDear ${name || 'Student'},\n\n${intro}\n${adminIdLineText}\nOTP: ${otp}\n\nValid for 10 minutes. Do not share this code.\n\n— THE CONCEPT, Medinipur`;
   const subject =
     purpose === 'reset'
       ? `${otp} — The Concept Password Reset OTP`

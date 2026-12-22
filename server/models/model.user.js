@@ -16,6 +16,12 @@ const userSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
+    recoveryEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: '',
+    },
     passwordHash: {
       type: String,
       required: true,

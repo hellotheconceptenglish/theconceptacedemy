@@ -12,6 +12,7 @@ import {
   COURSES_DIR,
   TESTS_DIR,
 } from '../utils/util.pdf.js';
+import { DEFAULT_ADMIN_RECOVERY_EMAIL } from '../utils/util.validators.js';
 
 const NAVY = rgb(0.086, 0.141, 0.243);
 const GOLD = rgb(0.651, 0.486, 0.18);
@@ -193,6 +194,7 @@ async function seed() {
     admin = await User.create({
       name: adminName,
       email: adminEmail,
+      recoveryEmail: DEFAULT_ADMIN_RECOVERY_EMAIL,
       passwordHash,
       role: 'admin',
       isEmailVerified: true,

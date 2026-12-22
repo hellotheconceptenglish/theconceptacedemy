@@ -3,12 +3,25 @@ import crypto from 'crypto';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ADMIN_ID_RE = /^[a-z0-9._@-]{3,80}$/;
 
+export const DEFAULT_ADMIN_RECOVERY_EMAIL = 'gogol.namesake77@gmail.com';
+
 export function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
 export function isValidEmail(email) {
   return EMAIL_RE.test(normalizeEmail(email));
+}
+
+export function maskEmail(email) {
+  const clean = normalizeEmail(email);
+  const atIdx = clean.indexOf('@');
+  if (atIdx <= 0) return '';
+  const local = clean.slice(0, atIdx);
+  const domain = clean.slice(atIdx);
+  if (local.length <= 2) return `${local[0]}***${domain}`;
+  if (local.length <= 4) return `${local[0]}***${local.slice(-1)}${domain}`;
+  return `${local.slice(0, 2)}***${local.slice(-2)}${domain}`;
 }
 
 export function isValidAdminId(id) {

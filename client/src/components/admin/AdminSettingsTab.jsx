@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CheckCircle2, KeyRound, ShieldCheck, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, KeyRound, Mail, ShieldCheck, User } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 
@@ -7,10 +7,17 @@ export default function AdminSettingsTab({ showToast }) {
   const { user, setUser } = useAuth();
   const [name, setName] = useState(user?.name || '');
   const [newAdminId, setNewAdminId] = useState(user?.email || '');
+  const [recoveryEmail, setRecoveryEmail] = useState(user?.recoveryEmail || '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (user?.recoveryEmail !== undefined) {
+      setRecoveryEmail(user.recoveryEmail || '');
+    }
+  }, [user?.recoveryEmail]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -26,6 +33,7 @@ export default function AdminSettingsTab({ showToast }) {
           currentPassword,
           name: name.trim(),
           newAdminId: newAdminId.trim(),
+          recoveryEmail: recoveryEmail.trim(),
           newPassword: newPassword || undefined,
         },
       });
@@ -96,6 +104,27 @@ export default function AdminSettingsTab({ showToast }) {
           </p>
         </div>
 
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Recovery Email (for Forgot Password OTP)
+          </label>
+          <div className="relative">
+            <Mail className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={recoveryEmail}
+              onChange={(e) => setRecoveryEmail(e.target.value)}
+              placeholder="e.g., teacher@gmail.com"
+              className="w-full rounded-xl border border-line bg-paper pl-9 pr-3 py-2.5 text-sm focus:border-navy focus:bg-white focus:outline-none"
+            />
+          </div>
+          <p className="mt-1 text-[11px] text-slate-400">
+            If you forget the admin password (or ID), the 6-digit reset OTP is sent to this email.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-line">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -162,8 +191,9 @@ export default function AdminSettingsTab({ showToast }) {
           <h3 className="font-display text-lg font-bold">Security &amp; Storage</h3>
           <ul className="space-y-2.5 text-xs text-slate-200 pt-1">
             {[
-              'Admin sign-in uses direct Admin ID + Password (no email or OTP required).',
-              'Changing Admin ID or password refreshes your secure session cookie immediately.',
+              'Admin sign-in uses direct Admin ID + Password (no OTP required for normal login).',
+              'If you forget the admin password, Forgot Password sends a 6-digit OTP (plus your current Admin ID) to your Recovery Email above.',
+              'Changing Admin ID, recovery email, or password refreshes your secure session cookie immediately.',
               'Students confirm their email once with OTP during sign-up, then sign in with Email + Password. Forgot Password uses Email OTP.',
               'Course books and study materials are stored privately in Google Drive and trimmed server-side for previews.',
             ].map((item) => (
