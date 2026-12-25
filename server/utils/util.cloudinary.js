@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import fs from 'fs';
 
 export function isCloudinaryConfigured() {
   return Boolean(
@@ -86,4 +87,48 @@ export async function deleteImageFromCloudinaryQuietly(publicId) {
   } catch (err) {
     console.warn('[CLOUDINARY delete]', err.message);
   }
+}
+
+/**
+ * Replaces or removes a document's Cloudinary cover thumbnail cleanly.
+ */
+export async function applyThumbnailUpdate({
+  doc,
+  filePath = '',
+  buffer = null,
+  mimeType = 'image/jpeg',
+  folder = 'the-concept/thumbnails',
+  remove = false,
+}) {
+  if (buffer || filePath) {
+    if (!isCloudinaryConfigured()) {
+      const err = new Error(
+        'Cloudinary is not configured on the server. Cover image upload is unavailable.'
+      );
+      err.status = 400;
+      throw err;
+    }
+    const imageBuffer = buffer || (await fs.promises.readFile(filePath));
+    const prevPublicId = doc.thumbnailPublicId;
+    const up = await uploadImageToCloudinary({
+      buffer: imageBuffer,
+      mimeType: mimeType || 'image/jpeg',
+      folder,
+    });
+    doc.thumbnailUrl = up.url;
+    doc.thumbnailPublicId = up.publicId;
+    if (prevPublicId) deleteImageFromCloudinaryQuietly(prevPublicId);
+    return { changed: true, action: 'replaced' };
+  }
+
+  if (remove) {
+    if (doc.thumbnailPublicId) {
+      deleteImageFromCloudinaryQuietly(doc.thumbnailPublicId);
+    }
+    doc.thumbnailUrl = '';
+    doc.thumbnailPublicId = '';
+    return { changed: true, action: 'removed' };
+  }
+
+  return { changed: false, action: null };
 }

@@ -650,6 +650,95 @@ export async function adminResetPassword(req, res) {
   }
 }
 
+export async function updateProfile(req, res) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required.' });
+    }
+
+    if (
+      req.body?.email !== undefined &&
+      normalizeEmail(req.body.email) !== normalizeEmail(req.user.email)
+    ) {
+      return res.status(400).json({ error: 'Email ID cannot be changed.' });
+    }
+
+    const name = sanitizeString(req.body?.name, 120);
+    if (name.length < 2) {
+      return res.status(400).json({ error: 'Full name must be at least 2 characters long.' });
+    }
+
+    const phone = sanitizeString(req.body?.phone, 25);
+    const board = sanitizeString(req.body?.board, 60);
+    const studentClass = sanitizeString(req.body?.studentClass, 40);
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    user.name = name;
+    user.phone = phone;
+    user.board = board;
+    user.studentClass = studentClass;
+    await user.save();
+
+    const enrolledCount =
+      user.role === 'student'
+        ? await Enrollment.countDocuments({ email: user.email })
+        : 0;
+
+    return res.status(200).json({
+      user: publicUser(user, enrolledCount),
+      message: 'Profile details updated successfully.',
+    });
+  } catch (err) {
+    console.error('[AUTH updateProfile]', err);
+    return res.status(500).json({ error: 'Could not update profile details.' });
+  }
+}
+
+export async function changePassword(req, res) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required.' });
+    }
+
+    const currentPassword = String(req.body?.currentPassword || '');
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!currentPassword) {
+      return res.status(400).json({ error: 'Please enter your current password.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+
+    const user = await User.findById(req.user._id).select('+passwordHash');
+    if (!user) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!ok) {
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    const token = signAuthToken(user);
+    setAuthCookie(res, token);
+
+    return res.status(200).json({
+      message: 'Password updated successfully.',
+    });
+  } catch (err) {
+    console.error('[AUTH changePassword]', err);
+    return res.status(500).json({ error: 'Could not change password.' });
+  }
+}
+
 export async function updateAdminCredentials(req, res) {
   try {
     if (!req.user || req.user.role !== 'admin') {

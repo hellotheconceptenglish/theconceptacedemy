@@ -4,7 +4,6 @@ import {
   Edit3,
   Eye,
   FileText,
-  Image as ImageIcon,
   KeyRound,
   Layers,
   Link2,
@@ -14,6 +13,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import CoverThumbnailPicker from './CoverThumbnailPicker.jsx';
 import ThemedSelect from '../ThemedSelect.jsx';
 import { TableSkeleton } from '../Skeletons.jsx';
 import {
@@ -61,6 +61,7 @@ export default function AdminMaterialsTab({
   const [pdfFile, setPdfFile] = useState(null);
   const [thumbFile, setThumbFile] = useState(null);
   const [thumbPreview, setThumbPreview] = useState('');
+  const [removeThumb, setRemoveThumb] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
 
@@ -97,6 +98,7 @@ export default function AdminMaterialsTab({
       setPdfFile(null);
       setThumbFile(null);
       setThumbPreview('');
+      setRemoveThumb(false);
       setForm(EMPTY_FORM);
       setDrawerOpen(true);
     }
@@ -133,6 +135,7 @@ export default function AdminMaterialsTab({
     setPdfFile(null);
     setThumbFile(null);
     setThumbPreview('');
+    setRemoveThumb(false);
     setForm(EMPTY_FORM);
     setDrawerOpen(true);
   }
@@ -142,6 +145,7 @@ export default function AdminMaterialsTab({
     setPdfFile(null);
     setThumbFile(null);
     setThumbPreview(m.thumbnailUrl || '');
+    setRemoveThumb(false);
     setForm({
       title: m.title || '',
       board: m.board || 'ICSE',
@@ -184,6 +188,7 @@ export default function AdminMaterialsTab({
       fd.append('isPublished', String(form.isPublished));
       if (pdfFile) fd.append('pdf', pdfFile);
       if (thumbFile) fd.append('thumbnail', thumbFile);
+      else if (editingId && removeThumb) fd.append('removeThumbnail', 'true');
 
       if (editingId) {
         await apiRequest(`/materials/${editingId}`, {
@@ -205,6 +210,7 @@ export default function AdminMaterialsTab({
       setPdfFile(null);
       setThumbFile(null);
       setThumbPreview('');
+      setRemoveThumb(false);
       setForm(EMPTY_FORM);
       onReload();
     } catch (err) {
@@ -707,36 +713,28 @@ export default function AdminMaterialsTab({
             )}
           </label>
 
-          <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-gold/45 bg-white overflow-hidden hover:border-gold hover:bg-parchment/40 transition-all">
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setThumbFile(e.target.files?.[0] || null)}
-              className="sr-only"
-            />
-            {thumbPreview ? (
-              <div className="relative aspect-[16/9] bg-navy-deep">
-                <img
-                  src={thumbPreview}
-                  alt="Study material thumbnail preview"
-                  className="w-full h-full object-cover"
-                />
-                <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-                  Click to replace thumbnail
-                </span>
-              </div>
-            ) : (
-              <div className="p-4 text-center">
-                <ImageIcon className="mx-auto h-6 w-6 text-gold mb-1" />
-                <p className="text-xs font-semibold text-navy">
-                  Optional Thumbnail Image (Cloudinary, max 5 MB)
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Shown on Study Material cards across the website &amp; Student Portal
-                </p>
-              </div>
-            )}
-          </label>
+          <CoverThumbnailPicker
+            label={editingId ? 'Cover Thumbnail (Replace or Remove)' : 'Thumbnail Image (Optional)'}
+            emptyTitle={
+              editingId
+                ? 'Upload / Replace Study Material Cover'
+                : 'Optional Thumbnail Image (Cloudinary, max 10 MB)'
+            }
+            emptyHint="Shown on Study Material cards across the website & Student Portal"
+            aspectClass="aspect-[16/9]"
+            previewUrl={thumbPreview}
+            hasNewFile={Boolean(thumbFile)}
+            removePending={Boolean(editingId && removeThumb)}
+            onSelectFile={(file) => {
+              setThumbFile(file);
+              setRemoveThumb(false);
+            }}
+            onRemove={() => {
+              setThumbFile(null);
+              setThumbPreview('');
+              setRemoveThumb(true);
+            }}
+          />
 
           <Toggle
             checked={form.isPublished}

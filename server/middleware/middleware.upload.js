@@ -4,8 +4,8 @@ import multer from 'multer';
 import { COURSES_DIR, MATERIALS_DIR, TESTS_DIR } from '../utils/util.pdf.js';
 
 const MAX_PDF_BYTES = 25 * 1024 * 1024; // 25 MB
-const IMAGE_MIME_RE = /^image\/(jpeg|png|webp|jpg)$/i;
-const IMAGE_EXT_SET = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const IMAGE_MIME_RE = /^image\/(jpeg|pjpeg|png|webp|jpg)$/i;
+const IMAGE_EXT_SET = new Set(['.jpg', '.jpeg', '.png', '.webp', '.jfif']);
 
 function makeStorage(destinationDir) {
   return multer.diskStorage({

@@ -33,13 +33,14 @@ import VideoCoursesSection from '../components/VideoCoursesSection.jsx';
 import VideoPlayerModal from '../components/VideoPlayerModal.jsx';
 import StudentOnlineTestsTab from '../components/StudentOnlineTestsTab.jsx';
 import StudentAttendanceTab from '../components/StudentAttendanceTab.jsx';
+import StudentProfileTab from '../components/StudentProfileTab.jsx';
 import { CardSkeletonGrid, ListSkeleton } from '../components/Skeletons.jsx';
 import { apiRequest, formatDate } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { buildWhatsAppUrl } from '../config/site.js';
 
 export default function StudentDashboard() {
-  const { user, logout } = useAuth();
+  const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState('overview'); // 'overview' | 'courses' | 'materials' | 'online-tests' | 'tests' | 'attendance' | 'announcements' | 'profile'
@@ -214,9 +215,9 @@ export default function StudentDashboard() {
     },
     {
       id: 'profile',
-      label: 'My Profile',
+      label: 'Profile & Settings',
       icon: User,
-      description: 'Account details',
+      description: 'Edit details & password',
     },
   ];
 
@@ -254,8 +255,8 @@ export default function StudentDashboard() {
       subtitle: 'Latest exam schedules, batch notices, and updates',
     },
     profile: {
-      title: 'My Student Profile',
-      subtitle: 'Registered email ID for course access activation',
+      title: 'Profile & Settings',
+      subtitle: 'Update your details (except email) and change password',
     },
   }[tab];
 
@@ -1106,61 +1107,14 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* ================= PROFILE ================= */}
+        {/* ================= PROFILE & SETTINGS ================= */}
         {tab === 'profile' && (
-          <div className="max-w-3xl space-y-6 animate-fade-in">
-            <div className="rounded-2xl border border-line bg-white overflow-hidden shadow-sm">
-              <div className="h-24 bg-navy-mesh relative border-b-2 border-gold" />
-              <div className="px-6 sm:px-8 pb-8 -mt-10 relative">
-                <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-                  <div className="flex items-end gap-4">
-                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-gold to-[#86611c] text-2xl font-bold text-white border-4 border-white shadow-lg">
-                      {(user?.name || 'S').slice(0, 2).toUpperCase()}
-                    </div>
-                    <div className="pb-1">
-                      <h2 className="font-display text-xl font-bold text-navy">{user?.name}</h2>
-                      <p className="text-xs text-slate-500">{user?.email}</p>
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-800">
-                    Email Verified Student
-                  </span>
-                </div>
-
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                  {[
-                    { label: 'Board / Track', value: user?.board || 'Not specified' },
-                    { label: 'Class / Level', value: user?.studentClass || 'Not specified' },
-                    { label: 'Phone Number', value: user?.phone || 'Not provided' },
-                    {
-                      label: 'Unlocked Course Books',
-                      value: `${unlockedCourses.length} of ${courses.length} unlocked`,
-                    },
-                  ].map((item) => (
-                    <div key={item.label} className="rounded-xl bg-paper p-4 border border-line">
-                      <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        {item.label}
-                      </dt>
-                      <dd className="mt-1 font-semibold text-navy">{item.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-
-                <div className="mt-6 rounded-xl border border-gold/40 bg-parchment p-5 flex flex-wrap items-center justify-between gap-4">
-                  <p className="text-xs text-slate-700 max-w-md leading-relaxed">
-                    Want to unlock another book or confirm offline fee status? Share your
-                    registered email (<strong>{user?.email}</strong>) directly on WhatsApp.
-                  </p>
-                  <WhatsAppButton
-                    size="sm"
-                    label="WhatsApp Teacher"
-                    message={`Hello Sir/Ma'am, I am ${user?.name} (${user?.email}). I have a question regarding my course access / fee status at THE CONCEPT.`}
-                    className="rounded-lg"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          <StudentProfileTab
+            user={user}
+            setUser={setUser}
+            unlockedCoursesCount={unlockedCourses.length}
+            totalCoursesCount={courses.length}
+          />
         )}
       </DashboardShell>
 

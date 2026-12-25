@@ -4,7 +4,6 @@ import {
   Edit3,
   Eye,
   FileText,
-  Image as ImageIcon,
   KeyRound,
   Plus,
   Search,
@@ -12,6 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import CourseBookCover from '../CourseBookCover.jsx';
+import CoverThumbnailPicker from './CoverThumbnailPicker.jsx';
 import ThemedSelect from '../ThemedSelect.jsx';
 import { TableSkeleton } from '../Skeletons.jsx';
 import {
@@ -55,6 +55,7 @@ export default function AdminCoursesTab({
   const [pdfFile, setPdfFile] = useState(null);
   const [thumbFile, setThumbFile] = useState(null);
   const [thumbPreview, setThumbPreview] = useState('');
+  const [removeThumb, setRemoveThumb] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
 
@@ -80,6 +81,7 @@ export default function AdminCoursesTab({
       setPdfFile(null);
       setThumbFile(null);
       setThumbPreview('');
+      setRemoveThumb(false);
       setForm(EMPTY_FORM);
       setDrawerOpen(true);
     }
@@ -114,6 +116,7 @@ export default function AdminCoursesTab({
     setPdfFile(null);
     setThumbFile(null);
     setThumbPreview('');
+    setRemoveThumb(false);
     setForm(EMPTY_FORM);
     setDrawerOpen(true);
   }
@@ -123,6 +126,7 @@ export default function AdminCoursesTab({
     setPdfFile(null);
     setThumbFile(null);
     setThumbPreview(c.thumbnailUrl || '');
+    setRemoveThumb(false);
     setForm({
       title: c.title || '',
       board: c.board || 'ICSE',
@@ -153,6 +157,7 @@ export default function AdminCoursesTab({
       fd.append('isPublished', String(form.isPublished));
       if (pdfFile) fd.append('pdf', pdfFile);
       if (thumbFile) fd.append('thumbnail', thumbFile);
+      else if (editingId && removeThumb) fd.append('removeThumbnail', 'true');
 
       if (editingId) {
         await apiRequest(`/courses/${editingId}`, {
@@ -170,6 +175,7 @@ export default function AdminCoursesTab({
       setPdfFile(null);
       setThumbFile(null);
       setThumbPreview('');
+      setRemoveThumb(false);
       setForm(EMPTY_FORM);
       onReload();
     } catch (err) {
@@ -584,36 +590,28 @@ export default function AdminCoursesTab({
             )}
           </label>
 
-          <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-gold/45 bg-white overflow-hidden hover:border-gold hover:bg-parchment/40 transition-all">
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setThumbFile(e.target.files?.[0] || null)}
-              className="sr-only"
-            />
-            {thumbPreview ? (
-              <div className="relative aspect-[16/10] bg-navy-deep">
-                <img
-                  src={thumbPreview}
-                  alt="Course thumbnail preview"
-                  className="w-full h-full object-cover"
-                />
-                <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-                  Click to replace cover
-                </span>
-              </div>
-            ) : (
-              <div className="p-4 text-center">
-                <ImageIcon className="mx-auto h-6 w-6 text-gold mb-1" />
-                <p className="text-xs font-semibold text-navy">
-                  Optional Cover Thumbnail (Cloudinary, max 5 MB)
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Leave empty to use the default hardcover book design
-                </p>
-              </div>
-            )}
-          </label>
+          <CoverThumbnailPicker
+            label={editingId ? 'Course Cover Image (Replace or Remove)' : 'Cover Image (Optional)'}
+            emptyTitle={
+              editingId
+                ? 'Upload / Replace Course Cover Image'
+                : 'Upload Custom Cover Thumbnail (Cloudinary, max 10 MB)'
+            }
+            emptyHint="Replaces the default burgundy-gold hardcover book design"
+            aspectClass="aspect-[16/10]"
+            previewUrl={thumbPreview}
+            hasNewFile={Boolean(thumbFile)}
+            removePending={Boolean(editingId && removeThumb)}
+            onSelectFile={(file) => {
+              setThumbFile(file);
+              setRemoveThumb(false);
+            }}
+            onRemove={() => {
+              setThumbFile(null);
+              setThumbPreview('');
+              setRemoveThumb(true);
+            }}
+          />
 
           <Toggle
             checked={form.isPublished}

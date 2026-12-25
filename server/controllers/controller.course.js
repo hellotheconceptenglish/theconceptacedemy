@@ -1,4 +1,3 @@
-import fs from 'fs';
 import mongoose from 'mongoose';
 import { Course, COURSE_BOARDS } from '../models/model.course.js';
 import { Enrollment } from '../models/model.enrollment.js';
@@ -23,9 +22,9 @@ import {
   storedPdfExistsLocallyOrOnDrive,
 } from '../utils/util.storage.js';
 import {
+  applyThumbnailUpdate,
   deleteImageFromCloudinaryQuietly,
   isCloudinaryConfigured,
-  uploadImageToCloudinary,
 } from '../utils/util.cloudinary.js';
 import {
   isValidEmail,
@@ -347,31 +346,32 @@ export async function adminCreateCourse(req, res) {
     const board = BOARD_SET.has(rawBoard) ? rawBoard : 'ICSE';
     const previewPages = clampPreviewPages(req.body?.previewPages ?? 3, totalPages);
 
+    const thumbDoc = { thumbnailUrl: '', thumbnailPublicId: '' };
+    if (thumbFile?.filename) {
+      const thumbPath = resolveSafeStoragePath(COURSES_DIR, thumbFile.filename);
+      try {
+        if (!isCloudinaryConfigured()) {
+          deleteFileQuietly(COURSES_DIR, pdfFile.filename);
+          return res.status(400).json({
+            error: 'Cloudinary is not configured on the server. Cover image upload is unavailable.',
+          });
+        }
+        await applyThumbnailUpdate({
+          doc: thumbDoc,
+          filePath: thumbPath,
+          mimeType: thumbFile.mimetype,
+          folder: 'the-concept/courses',
+        });
+      } finally {
+        deleteFileQuietly(COURSES_DIR, thumbFile.filename);
+      }
+    }
+
     const storedRef = await persistUploadedPdf({
       bucket: 'courses',
       localFilename: pdfFile.filename,
       originalName: pdfFile.originalname,
     });
-
-    let thumbnailUrl = '';
-    let thumbnailPublicId = '';
-    if (thumbFile?.filename) {
-      const thumbPath = resolveSafeStoragePath(COURSES_DIR, thumbFile.filename);
-      try {
-        if (thumbPath && isCloudinaryConfigured()) {
-          const buf = await fs.promises.readFile(thumbPath);
-          const up = await uploadImageToCloudinary({
-            buffer: buf,
-            mimeType: thumbFile.mimetype || 'image/jpeg',
-            folder: 'the-concept/courses',
-          });
-          thumbnailUrl = up.url;
-          thumbnailPublicId = up.publicId;
-        }
-      } finally {
-        deleteFileQuietly(COURSES_DIR, thumbFile.filename);
-      }
-    }
 
     const course = await Course.create({
       title,
@@ -384,8 +384,8 @@ export async function adminCreateCourse(req, res) {
       pdfFilename: storedRef,
       originalFilename: sanitizeString(pdfFile.originalname, 180) || 'course.pdf',
       fileSizeBytes: pdfFile.size || 0,
-      thumbnailUrl,
-      thumbnailPublicId,
+      thumbnailUrl: thumbDoc.thumbnailUrl,
+      thumbnailPublicId: thumbDoc.thumbnailPublicId,
       isPublished: req.body?.isPublished !== 'false' && req.body?.isPublished !== false,
       createdBy: req.user._id,
     });
@@ -398,7 +398,7 @@ export async function adminCreateCourse(req, res) {
     if (pdfFile?.filename) deleteFileQuietly(COURSES_DIR, pdfFile.filename);
     if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
     console.error('[COURSES create]', err);
-    return res.status(500).json({ error: err.message || 'Failed to publish course.' });
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to publish course.' });
   }
 }
 
@@ -443,23 +443,22 @@ export async function adminUpdateCourse(req, res) {
       clearCoursePreviews(course._id);
     }
 
-    if (thumbFile?.filename) {
-      const thumbPath = resolveSafeStoragePath(COURSES_DIR, thumbFile.filename);
+    const removeThumb =
+      req.body?.removeThumbnail === 'true' || req.body?.removeThumbnail === true;
+    if (thumbFile?.filename || removeThumb) {
+      const thumbPath = thumbFile?.filename
+        ? resolveSafeStoragePath(COURSES_DIR, thumbFile.filename)
+        : '';
       try {
-        if (thumbPath && isCloudinaryConfigured()) {
-          const prevThumbId = course.thumbnailPublicId;
-          const buf = await fs.promises.readFile(thumbPath);
-          const up = await uploadImageToCloudinary({
-            buffer: buf,
-            mimeType: thumbFile.mimetype || 'image/jpeg',
-            folder: 'the-concept/courses',
-          });
-          course.thumbnailUrl = up.url;
-          course.thumbnailPublicId = up.publicId;
-          if (prevThumbId) deleteImageFromCloudinaryQuietly(prevThumbId);
-        }
+        await applyThumbnailUpdate({
+          doc: course,
+          filePath: thumbPath,
+          mimeType: thumbFile?.mimetype,
+          folder: 'the-concept/courses',
+          remove: removeThumb,
+        });
       } finally {
-        deleteFileQuietly(COURSES_DIR, thumbFile.filename);
+        if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
       }
     }
 
@@ -495,7 +494,7 @@ export async function adminUpdateCourse(req, res) {
     if (pdfFile?.filename) deleteFileQuietly(COURSES_DIR, pdfFile.filename);
     if (thumbFile?.filename) deleteFileQuietly(COURSES_DIR, thumbFile.filename);
     console.error('[COURSES update]', err);
-    return res.status(500).json({ error: err.message || 'Failed to update course.' });
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to update course.' });
   }
 }
 

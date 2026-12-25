@@ -492,6 +492,8 @@ export async function adminUpdateChapter(req, res) {
     }
 
     let warning = '';
+    const removeThumb =
+      req.body?.removeThumbnail === 'true' || req.body?.removeThumbnail === true;
     if (req.file?.buffer) {
       if (isCloudinaryConfigured()) {
         const prevId = chapter.thumbnailPublicId;
@@ -506,6 +508,10 @@ export async function adminUpdateChapter(req, res) {
       } else {
         warning = 'New thumbnail skipped — Cloudinary env keys are not configured yet.';
       }
+    } else if (removeThumb) {
+      if (chapter.thumbnailPublicId) deleteImageFromCloudinaryQuietly(chapter.thumbnailPublicId);
+      chapter.thumbnailUrl = '';
+      chapter.thumbnailPublicId = '';
     }
 
     await chapter.save();
@@ -686,6 +692,8 @@ export async function adminUpdateVideo(req, res) {
     }
 
     const warnings = [];
+    const removeThumb =
+      req.body?.removeThumbnail === 'true' || req.body?.removeThumbnail === true;
     if (req.file?.buffer) {
       if (isCloudinaryConfigured()) {
         const prevId = video.thumbnailPublicId;
@@ -708,6 +716,10 @@ export async function adminUpdateVideo(req, res) {
           mimeType: req.file.mimetype || 'image/jpeg',
         });
       }
+    } else if (removeThumb) {
+      if (video.thumbnailPublicId) deleteImageFromCloudinaryQuietly(video.thumbnailPublicId);
+      video.thumbnailUrl = getFallbackYtThumb(video.youtubeVideoId);
+      video.thumbnailPublicId = '';
     }
 
     await video.save();

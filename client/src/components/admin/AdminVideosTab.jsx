@@ -6,7 +6,6 @@ import {
   Edit3,
   Film,
   FolderOpen,
-  Image as ImageIcon,
   KeyRound,
   Link2,
   Loader2,
@@ -16,6 +15,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import CoverThumbnailPicker from './CoverThumbnailPicker.jsx';
 import ThemedSelect from '../ThemedSelect.jsx';
 import {
   ConfirmDialog,
@@ -182,6 +182,7 @@ export default function AdminVideosTab({
   const [chForm, setChForm] = useState(EMPTY_CHAPTER);
   const [chThumb, setChThumb] = useState(null);
   const [chThumbPreview, setChThumbPreview] = useState('');
+  const [chRemoveThumb, setChRemoveThumb] = useState(false);
   const [chBusy, setChBusy] = useState(false);
 
   // Video drawer + direct YouTube upload
@@ -190,6 +191,7 @@ export default function AdminVideosTab({
   const [vidForm, setVidForm] = useState(EMPTY_VIDEO);
   const [vidThumb, setVidThumb] = useState(null);
   const [vidThumbPreview, setVidThumbPreview] = useState('');
+  const [vidRemoveThumb, setVidRemoveThumb] = useState(false);
   const [vidFile, setVidFile] = useState(null);
   const [vidBusy, setVidBusy] = useState(false);
   const [uploadState, setUploadState] = useState(null); // { pct, loaded, total, phase }
@@ -292,6 +294,7 @@ export default function AdminVideosTab({
     setEditingChId(null);
     setChThumb(null);
     setChThumbPreview('');
+    setChRemoveThumb(false);
     setChForm({ ...EMPTY_CHAPTER, order: chapters.length });
     setChDrawerOpen(true);
   }
@@ -300,6 +303,7 @@ export default function AdminVideosTab({
     setEditingChId(c._id);
     setChThumb(null);
     setChThumbPreview(c.thumbnailUrl || '');
+    setChRemoveThumb(false);
     setChForm({
       title: c.title || '',
       subtitle: c.subtitle || '',
@@ -319,6 +323,7 @@ export default function AdminVideosTab({
     setEditingVidId(null);
     setVidThumb(null);
     setVidThumbPreview('');
+    setVidRemoveThumb(false);
     setVidFile(null);
     setUploadState(null);
     setVidForm({
@@ -337,6 +342,7 @@ export default function AdminVideosTab({
     setEditingVidId(v._id);
     setVidThumb(null);
     setVidThumbPreview(v.thumbnailUrl || '');
+    setVidRemoveThumb(false);
     setVidFile(null);
     setUploadState(null);
     setVidForm({
@@ -364,6 +370,7 @@ export default function AdminVideosTab({
       const fd = new FormData();
       Object.entries(chForm).forEach(([k, v]) => fd.append(k, String(v)));
       if (chThumb) fd.append('thumbnail', chThumb);
+      else if (editingChId && chRemoveThumb) fd.append('removeThumbnail', 'true');
 
       const res = editingChId
         ? await apiRequest(`/videos/admin/chapters/${editingChId}`, {
@@ -461,6 +468,7 @@ export default function AdminVideosTab({
       }
       if (durationSeconds > 0) fd.append('durationSeconds', String(durationSeconds));
       if (vidThumb) fd.append('thumbnail', vidThumb);
+      else if (editingVidId && vidRemoveThumb) fd.append('removeThumbnail', 'true');
 
       const res = editingVidId
         ? await apiRequest(`/videos/admin/videos/${editingVidId}`, {
@@ -1068,38 +1076,24 @@ export default function AdminVideosTab({
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gold">
               Cover Thumbnail &amp; Visibility
             </p>
-            <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-gold/45 bg-paper overflow-hidden hover:border-gold hover:bg-parchment/40 transition-all">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setChThumb(e.target.files?.[0] || null)}
-                className="sr-only"
-              />
-              {chThumbPreview ? (
-                <div className="relative aspect-video bg-navy-deep">
-                  <img
-                    src={chThumbPreview}
-                    alt="Chapter thumbnail preview"
-                    className="w-full h-full object-cover"
-                  />
-                  <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-                    Click to replace
-                  </span>
-                </div>
-              ) : (
-                <div className="p-6 text-center">
-                  <span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 border border-gold/30 text-gold">
-                    <ImageIcon className="h-5 w-5" />
-                  </span>
-                  <p className="text-xs font-semibold text-navy">
-                    Upload Chapter Thumbnail
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Stored on Cloudinary &bull; JPG, PNG, or WebP (max 5 MB, 16:9 recommended)
-                  </p>
-                </div>
-              )}
-            </label>
+            <CoverThumbnailPicker
+              label=""
+              emptyTitle={editingChId ? 'Upload / Replace Chapter Cover' : 'Upload Chapter Thumbnail'}
+              emptyHint="Stored on Cloudinary • JPG, PNG, or WebP (max 10 MB, 16:9 recommended)"
+              aspectClass="aspect-video"
+              previewUrl={chThumbPreview}
+              hasNewFile={Boolean(chThumb)}
+              removePending={Boolean(editingChId && chRemoveThumb)}
+              onSelectFile={(file) => {
+                setChThumb(file);
+                setChRemoveThumb(false);
+              }}
+              onRemove={() => {
+                setChThumb(null);
+                setChThumbPreview('');
+                setChRemoveThumb(true);
+              }}
+            />
 
             <Toggle
               checked={chForm.isPublished}
@@ -1298,38 +1292,24 @@ export default function AdminVideosTab({
           </div>
 
           {/* Thumbnail Upload (Cloudinary + YouTube) */}
-          <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-gold/45 bg-white overflow-hidden hover:border-gold hover:bg-parchment/40 transition-all">
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setVidThumb(e.target.files?.[0] || null)}
-              className="sr-only"
-            />
-            {vidThumbPreview ? (
-              <div className="relative aspect-video bg-navy-deep">
-                <img
-                  src={vidThumbPreview}
-                  alt="Video thumbnail preview"
-                  className="w-full h-full object-cover"
-                />
-                <span className="absolute bottom-2.5 right-2.5 rounded-lg bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-                  Click to replace
-                </span>
-              </div>
-            ) : (
-              <div className="p-5 text-center">
-                <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 border border-gold/30 text-gold">
-                  <ImageIcon className="h-5 w-5" />
-                </span>
-                <p className="text-xs font-semibold text-navy">
-                  Upload Video Thumbnail (Cloudinary + YouTube)
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  JPG, PNG, or WebP (max 5 MB, 16:9 recommended)
-                </p>
-              </div>
-            )}
-          </label>
+          <CoverThumbnailPicker
+            label={editingVidId ? 'Video Cover Thumbnail (Replace or Remove)' : 'Video Thumbnail (Cloudinary + YouTube)'}
+            emptyTitle={editingVidId ? 'Upload / Replace Video Cover' : 'Upload Video Thumbnail'}
+            emptyHint="JPG, PNG, or WebP (max 10 MB, 16:9 recommended)"
+            aspectClass="aspect-video"
+            previewUrl={vidThumbPreview}
+            hasNewFile={Boolean(vidThumb)}
+            removePending={Boolean(editingVidId && vidRemoveThumb)}
+            onSelectFile={(file) => {
+              setVidThumb(file);
+              setVidRemoveThumb(false);
+            }}
+            onRemove={() => {
+              setVidThumb(null);
+              setVidThumbPreview('');
+              setVidRemoveThumb(true);
+            }}
+          />
 
           {/* Video File or Paste Unlisted URL */}
           {!editingVidId && (

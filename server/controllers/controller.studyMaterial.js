@@ -1,4 +1,3 @@
-import fs from 'fs';
 import mongoose from 'mongoose';
 import { Course, COURSE_BOARDS } from '../models/model.course.js';
 import { StudyMaterial } from '../models/model.studyMaterial.js';
@@ -21,9 +20,9 @@ import {
   storedPdfExistsLocallyOrOnDrive,
 } from '../utils/util.storage.js';
 import {
+  applyThumbnailUpdate,
   deleteImageFromCloudinaryQuietly,
   isCloudinaryConfigured,
-  uploadImageToCloudinary,
 } from '../utils/util.cloudinary.js';
 import {
   isValidEmail,
@@ -356,31 +355,32 @@ export async function adminCreateMaterial(req, res) {
       ? 'Free'
       : sanitizeString(req.body?.feeLabel, 60) || 'Contact for fee';
 
+    const thumbDoc = { thumbnailUrl: '', thumbnailPublicId: '' };
+    if (thumbFile?.filename) {
+      const thumbPath = resolveSafeStoragePath(MATERIALS_DIR, thumbFile.filename);
+      try {
+        if (!isCloudinaryConfigured()) {
+          deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
+          return res.status(400).json({
+            error: 'Cloudinary is not configured on the server. Cover image upload is unavailable.',
+          });
+        }
+        await applyThumbnailUpdate({
+          doc: thumbDoc,
+          filePath: thumbPath,
+          mimeType: thumbFile.mimetype,
+          folder: 'the-concept/study-materials',
+        });
+      } finally {
+        deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
+      }
+    }
+
     const storedRef = await persistUploadedPdf({
       bucket: 'materials',
       localFilename: pdfFile.filename,
       originalName: pdfFile.originalname,
     });
-
-    let thumbnailUrl = '';
-    let thumbnailPublicId = '';
-    if (thumbFile?.filename) {
-      const thumbPath = resolveSafeStoragePath(MATERIALS_DIR, thumbFile.filename);
-      try {
-        if (thumbPath && isCloudinaryConfigured()) {
-          const buf = await fs.promises.readFile(thumbPath);
-          const up = await uploadImageToCloudinary({
-            buffer: buf,
-            mimeType: thumbFile.mimetype || 'image/jpeg',
-            folder: 'the-concept/study-materials',
-          });
-          thumbnailUrl = up.url;
-          thumbnailPublicId = up.publicId;
-        }
-      } finally {
-        deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
-      }
-    }
 
     const material = await StudyMaterial.create({
       title,
@@ -394,8 +394,8 @@ export async function adminCreateMaterial(req, res) {
       pdfFilename: storedRef,
       originalFilename: sanitizeString(pdfFile.originalname, 180) || 'study-material.pdf',
       fileSizeBytes: pdfFile.size || 0,
-      thumbnailUrl,
-      thumbnailPublicId,
+      thumbnailUrl: thumbDoc.thumbnailUrl,
+      thumbnailPublicId: thumbDoc.thumbnailPublicId,
       linkedToCourse,
       courseId,
       isPublished: parseBool(req.body?.isPublished, true),
@@ -417,7 +417,7 @@ export async function adminCreateMaterial(req, res) {
     if (pdfFile?.filename) deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
     if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
     console.error('[MATERIALS create]', err);
-    return res.status(500).json({ error: err.message || 'Failed to publish study material.' });
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to publish study material.' });
   }
 }
 
@@ -461,23 +461,22 @@ export async function adminUpdateMaterial(req, res) {
       await deleteStoredPdfQuietly({ bucket: 'materials', ref: oldRef });
     }
 
-    if (thumbFile?.filename) {
-      const thumbPath = resolveSafeStoragePath(MATERIALS_DIR, thumbFile.filename);
+    const removeThumb =
+      req.body?.removeThumbnail === 'true' || req.body?.removeThumbnail === true;
+    if (thumbFile?.filename || removeThumb) {
+      const thumbPath = thumbFile?.filename
+        ? resolveSafeStoragePath(MATERIALS_DIR, thumbFile.filename)
+        : '';
       try {
-        if (thumbPath && isCloudinaryConfigured()) {
-          const prevThumbId = material.thumbnailPublicId;
-          const buf = await fs.promises.readFile(thumbPath);
-          const up = await uploadImageToCloudinary({
-            buffer: buf,
-            mimeType: thumbFile.mimetype || 'image/jpeg',
-            folder: 'the-concept/study-materials',
-          });
-          material.thumbnailUrl = up.url;
-          material.thumbnailPublicId = up.publicId;
-          if (prevThumbId) deleteImageFromCloudinaryQuietly(prevThumbId);
-        }
+        await applyThumbnailUpdate({
+          doc: material,
+          filePath: thumbPath,
+          mimeType: thumbFile?.mimetype,
+          folder: 'the-concept/study-materials',
+          remove: removeThumb,
+        });
       } finally {
-        deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
+        if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
       }
     }
 
@@ -554,7 +553,7 @@ export async function adminUpdateMaterial(req, res) {
     if (pdfFile?.filename) deleteFileQuietly(MATERIALS_DIR, pdfFile.filename);
     if (thumbFile?.filename) deleteFileQuietly(MATERIALS_DIR, thumbFile.filename);
     console.error('[MATERIALS update]', err);
-    return res.status(500).json({ error: err.message || 'Failed to update study material.' });
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to update study material.' });
   }
 }
 
